@@ -39,6 +39,27 @@
   **红利**：`oagentkit/tools` 的 bashguard 分类收紧随升级自动流入 kit 的风险
   分类器（少量以前漏判的命令现在会判成 DANGEROUS 要 `confirm=true`）——
   方向是更安全，属预期行为变化；`restore-go-modcache.sh` 清单已同步。
+- **依赖再升级一轮**（oekit / oagentkit 10 项）：`oekit/pkg v0.61.5 → v0.65.0`、
+  `oekit/network v0.11.2 → v0.14.0`、`oekit/concurrency v0.38.1 → v0.42.0`、
+  `oekit/logx v0.11.0 → v0.14.0`、`oekit/bootstrap v0.7.13 → v0.8.0`、
+  `oekit/core v0.15.4 → v0.21.0`、`oekit/kitex v0.8.3 → v0.10.4`、
+  `oekit/metrics v0.4.1 → v0.4.3`、`oagentkit/guardx v0.28.0 → v0.30.0`、
+  `oagentkit/tools v0.15.0 → v0.17.0`。本仓 BREAKING 面为零（未用
+  `pkg/config`〔v0.65 已删〕、`container.Queue`、ratelimit、wsutil、mq v1）；
+  `restore-go-modcache.sh` 清单逐版本同步。
+- **框架能力收编**（生产行为零变化）：屏幕尾截断收编 `stringx.LastN`
+  （手写 rune 循环删除）、传输诊断截断直用 `stringx.FirstN`（删别名
+  `truncStr`）、账号匹配与「no account」报错抽 `findAccount` /
+  `accountListError` 单源（TUI 预检与令牌选号两份拷贝合一，措辞逐字不变）、
+  serve 入口两处裸 `Fprintf` 收编 `logx.Error/Warn`。
+- **三处时间源收编 `timex.Clock`**（pkg v0.64 新原语）：审批记忆、后端记忆、
+  连接池（lastUse 写入 / reaper 空闲判定 / sweep ticker / 状态上报走同一个
+  时钟）——生产缺省 `SystemClock`，行为零变化；测试换 `clocktest.FakeClock`，
+  过期用例不再真 Sleep（CI 卡顿不再是 flake 来源）。
+- **底座升到 kit v0.14.0**（与管理面同步）：接入只读模式安全修复 #38 ——
+  `JMS_READ_ONLY=1` 下条件写工具在 registry gate 直接被拒（此前 guardx
+  白名单短路可直达 handler）；`TestApprovalMemoryDoesNotBypassReadOnlyMode`
+  改钉新拒绝位置。
 - **工具数 18 → 19**（无 REST 凭据时 17 → 18）：新增 `jmsx_bg_cancel`；
   `jmsx_inventory` 仍只在有 REST 凭据时注册。文档（README / AGENTS.md /
   CONFIGURATION.md / KOKO-NOTES.md）与 skills 工具表同步。
