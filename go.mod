@@ -17,7 +17,7 @@ require (
 	github.com/oekit/logx v0.14.0
 	github.com/oekit/network v0.14.0
 	github.com/oekit/pkg v0.65.0
-	github.com/yi-nology/jumpserver-kit v0.13.0
+	github.com/yi-nology/jumpserver-kit v0.14.0
 	golang.org/x/crypto v0.59.0
 )
 

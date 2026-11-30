@@ -193,13 +193,12 @@ func TestReadOnlyModeRefusesWrites(t *testing.T) {
 }
 
 // A remembered approval relaxes ONLY the confirmation gate, never the
-// read-only mode. The read-only refusal belongs to the registry gate,
-// which runs before the tool body — but the gate's whitelist currently
-// short-circuits the read-only intercept for conditional-confirmation
-// tools, so the call can reach the handler. The handlers therefore keep
-// the memory inert under JMS_READ_ONLY=1: this test pins that the
-// remembered approval does NOT satisfy the gate in read-only mode, and
-// its control half shows the same grant satisfying the gate in a normal
+// read-only mode. Since kit #38 the read-only refusal belongs to the
+// registry gate and压过了 confirm 门: in read-only mode the call never
+// reaches the handler, so the memory is never consulted — the refusal is
+// the gate's own verdict. This test pins that the remembered approval
+// does NOT get the call past the gate in read-only mode, and its control
+// half shows the same grant satisfying the confirm gate in a normal
 // session.
 func TestApprovalMemoryDoesNotBypassReadOnlyMode(t *testing.T) {
 	mem := NewMemory(10 * time.Minute)
@@ -213,17 +212,21 @@ func TestApprovalMemoryDoesNotBypassReadOnlyMode(t *testing.T) {
 	cs := testsupport.NewSession(t, "exec-readonly-memory-test",
 		reg.Options{Policy: Table, ReadOnly: true},
 		func(r *reg.Registry) { handler.RegisterExecTools(r, mustLoad(t), mem) })
-	out := testsupport.CallToolJSON(t, cs, "jmsx_exec", map[string]any{
-		"asset": "10.0.0.1", "command": "rm -rf /var/lib/x", "dry_run": true,
+	// kit #38: the gate refuses before the handler runs — the answer is
+	// an error result (the gate's verdict), not the rehearsal JSON, so
+	// this half calls directly instead of through CallToolJSON.
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "jmsx_exec",
+		Arguments: map[string]any{"asset": "10.0.0.1", "command": "rm -rf /var/lib/x", "dry_run": true},
 	})
-	if out["would_execute"] == true {
-		t.Fatalf("the remembered approval satisfied the gate in read-only mode: %v", out)
+	if err != nil {
+		t.Fatalf("call: %v", err)
 	}
-	if blocked, _ := out["blocked"].(string); !strings.Contains(blocked, "confirm=true") {
-		t.Errorf("the refusal does not demand the confirmation: %v", out)
+	if !res.IsError {
+		t.Fatalf("the remembered approval bypassed the read-only gate: %v", res)
 	}
-	if note, _ := out["note"].(string); strings.Contains(note, "remembered approval") {
-		t.Errorf("the note credits the memory in read-only mode: %q", note)
+	if txt := testsupport.ToolText(t, res); !strings.Contains(txt, "只读模式拦下写入") {
+		t.Errorf("the refusal is not the read-only gate's: %q", txt)
 	}
 
 	// The control: same grant, normal mode — the memory satisfies the
@@ -232,7 +235,7 @@ func TestApprovalMemoryDoesNotBypassReadOnlyMode(t *testing.T) {
 	cs = testsupport.NewSession(t, "exec-memory-control-test",
 		reg.Options{Policy: Table},
 		func(r *reg.Registry) { handler.RegisterExecTools(r, mustLoad(t), mem) })
-	out = testsupport.CallToolJSON(t, cs, "jmsx_exec", map[string]any{
+	out := testsupport.CallToolJSON(t, cs, "jmsx_exec", map[string]any{
 		"asset": "10.0.0.1", "command": "rm -rf /var/lib/x", "dry_run": true,
 	})
 	if out["would_execute"] != true {

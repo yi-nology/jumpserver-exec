@@ -497,6 +497,8 @@ github.com/yargevad/filepathx v1.0.0 h1:SYcT+N3tYGi+NvazubCNlvgIPbzAk7i7y2dwg3I5
 github.com/yargevad/filepathx v1.0.0/go.mod h1:BprfX/gpYNJHJfc35GjRRpVcwWXS89gGulUIU5tK3tA=
 github.com/yi-nology/jumpserver-kit v0.13.0 h1:g5FPT8Frhnne+sEYv573yg6y24hNpby/eIuZlRgEcKA=
 github.com/yi-nology/jumpserver-kit v0.13.0/go.mod h1:9t4da2OAWG/mVGJFSS9S96pJI5OYZ5WOVEwVSU7J/tw=
+github.com/yi-nology/jumpserver-kit v0.14.0 h1:7nF5rUiiArcPCanAhK0nqawn7LSHqt4Vre3QGhkxLtE=
+github.com/yi-nology/jumpserver-kit v0.14.0/go.mod h1:+W1R0B4+ydoUE7mBVylxO/I6t+vEV+SCr8OiA3piFyc=
 github.com/yosida95/uritemplate/v3 v3.0.2 h1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=
 github.com/yosida95/uritemplate/v3 v3.0.2/go.mod h1:ILOh0sOhIJR3+L/8afwt/kE++YT040gmv5BQTMR2HP4=
 github.com/yuin/goldmark v1.1.27/go.mod h1:3hX8gzYuyVAZsxl0MRgGTJEmQBFcNTphYh9decYSb74=

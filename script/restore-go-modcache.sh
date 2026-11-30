@@ -122,7 +122,7 @@ MODULES=(
   "github.com/tidwall/pretty@v1.3.0"
   "github.com/tjfoc/gmsm@v1.4.1"
   "github.com/twitchyliquid64/golang-asm@v0.15.1"
-  "github.com/yi-nology/jumpserver-kit@v0.13.0"
+  "github.com/yi-nology/jumpserver-kit@v0.14.0"
   "github.com/yosida95/uritemplate/v3@v3.0.2"
   "go.uber.org/multierr@v1.11.0"
   "go.uber.org/zap@v1.28.0"
