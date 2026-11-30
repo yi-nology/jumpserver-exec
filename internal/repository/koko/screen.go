@@ -24,6 +24,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/oekit/pkg/stringx"
 )
 
 // A Session runs several commands on one shell, and tmux repaints earlier
@@ -543,16 +545,13 @@ func stripANSI(s string) string {
 	return s
 }
 
-// tail is the LAST n characters of a string.
+// tail is the LAST n characters of a string, after trimming the edges.
 //
-// It is not stringx.FirstN, which keeps the first n: an error message about
-// a screen wants the END of the screen. The slice is by rune, so a
-// multi-byte character is never cut in half.
+// The cut itself is stringx.LastN — 保尾截断（丢前缀留后缀），rune 边界
+// 不切半个多字节字符；an error message about a screen wants the END of
+// the screen, which is exactly what LastN is for. The TrimSpace stays
+// here: a screen frame ends in blank lines, and a trailing newline in an
+// error message reads like the message continued.
 func tail(s string, n int) string {
-	s = strings.TrimSpace(s)
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return "..." + string(r[len(r)-n:])
+	return stringx.LastN(strings.TrimSpace(s), n, "...")
 }

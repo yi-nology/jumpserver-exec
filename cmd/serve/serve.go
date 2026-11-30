@@ -23,8 +23,8 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 
+	"github.com/oekit/logx"
 	"github.com/oekit/pkg/cli"
 
 	"github.com/yi-nology/jumpserver-exec/biz/router"
@@ -45,7 +45,10 @@ import (
 func Run(ctx context.Context, version string, args []string, stdout, stderr io.Writer) int {
 	cfg, err := config.Load()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "jumpserver-exec: %v\n", err)
+		// Structured log, not a bare fprintf: the entry layer wires logx
+		// (init.go) and stderr carries JSON logs — stdout is the
+		// JSON-RPC channel and must stay clean.
+		logx.Error("config load failed", "err", err)
 		return cli.ExitError
 	}
 
@@ -53,7 +56,7 @@ func Run(ctx context.Context, version string, args []string, stdout, stderr io.W
 	// Fail soft so the server still starts and the exec tools keep working.
 	c := cfg.APIClient()
 	if c == nil {
-		fmt.Fprintf(os.Stderr, "jumpserver-exec: REST client unavailable: JUMPSERVER_TOKEN is not set (jmsx_inventory disabled)\n")
+		logx.Warn("REST client unavailable: JUMPSERVER_TOKEN is not set (jmsx_inventory disabled)")
 	}
 
 	r := router.New(cfg, c, version, router.Options{

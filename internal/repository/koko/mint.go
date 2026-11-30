@@ -163,15 +163,10 @@ func pickAccount(ctx context.Context, cfg Config, assetID, want string) (jmsapi.
 			"grants no account cannot be logged into)", ErrNoAccountOnAsset)
 	}
 	if want != "" {
-		for _, a := range accts {
-			if strings.EqualFold(a.Username, want) || strings.EqualFold(a.Name, want) {
-				return a, nil
-			}
+		if a, ok := findAccount(accts, want); ok {
+			return a, nil
 		}
-		names := slicex.Map(accts, func(a jmsapi.AccountRef) string { return a.Username })
-		sort.Strings(names)
-		return jmsapi.AccountRef{}, fmt.Errorf("no account %q on that asset (have: %s)",
-			want, strings.Join(names, ", "))
+		return jmsapi.AccountRef{}, accountListError(want, accts)
 	}
 
 	var active []jmsapi.AccountRef
@@ -190,6 +185,29 @@ func pickAccount(ctx context.Context, cfg Config, assetID, want string) (jmsapi.
 		}
 	}
 	return active[0], nil
+}
+
+// findAccount matches a caller-named account against the asset's list, by
+// username or by display name, case-insensitively. It answers only the
+// "is this the one" question — the picking among unnamed accounts stays
+// in pickAccount, the pre-flight check in the TUI path reuses just this.
+func findAccount(accts []jmsapi.AccountRef, want string) (jmsapi.AccountRef, bool) {
+	for _, a := range accts {
+		if strings.EqualFold(a.Username, want) || strings.EqualFold(a.Name, want) {
+			return a, true
+		}
+	}
+	return jmsapi.AccountRef{}, false
+}
+
+// accountListError is the refusal when a named account is not on the
+// asset: it lists what the asset does have, sorted by username so the
+// message does not dance with the API's ordering. One wording, two call
+// sites — the pre-flight check and the pick must not drift apart.
+func accountListError(want string, accts []jmsapi.AccountRef) error {
+	names := slicex.Map(accts, func(a jmsapi.AccountRef) string { return a.Username })
+	sort.Strings(names)
+	return fmt.Errorf("no account %q on that asset (have: %s)", want, strings.Join(names, ", "))
 }
 
 // assetAccounts reads the accounts of an asset, through the cached resolver

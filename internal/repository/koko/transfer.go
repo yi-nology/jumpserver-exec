@@ -1059,7 +1059,7 @@ func (k *Koko) pullRange(remotePath string, skip, count int64, timeout time.Dura
 				lastErr = fmt.Errorf("pane returned %d of %d bytes at offset %d",
 					len(raw), want, skip)
 			} else {
-				lastErr = fmt.Errorf("decode transfer: %w (payload=%q)", decErr, truncStr(enc, 80))
+				lastErr = fmt.Errorf("decode transfer: %w (payload=%q)", decErr, stringx.FirstN(enc, 80, "..."))
 			}
 		} else {
 			lastErr = err
@@ -1124,10 +1124,6 @@ func (k *Koko) readEncoded(remotePath string, skip, count int64, timeout time.Du
 // rows out of whatever else the terminal paints around them. It starts with a
 // letter so Exec's numeric epoch re-basing cannot touch it.
 const b64Mark = "B64:"
-
-func truncStr(s string, n int) string {
-	return stringx.FirstN(s, n, "...")
-}
 
 func (s *Session) assetTag() string {
 	t := s.asset

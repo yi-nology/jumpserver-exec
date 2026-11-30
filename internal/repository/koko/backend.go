@@ -32,15 +32,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"sort"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/oekit/pkg/slicex"
-
 	"github.com/yi-nology/jumpserver-kit/model/jms"
-	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 )
 
 // The backend modes.
@@ -383,14 +379,10 @@ func checkAssetUsable(ctx context.Context, cfg Config, asset, account string) er
 		return fmt.Errorf("%w: a session needs one (an asset permission that grants no account cannot be logged into)", ErrNoAccountOnAsset)
 	}
 	if account != "" {
-		for _, a := range accts {
-			if strings.EqualFold(a.Username, account) || strings.EqualFold(a.Name, account) {
-				return nil
-			}
+		if _, ok := findAccount(accts, account); ok {
+			return nil
 		}
-		names := slicex.Map(accts, func(a jmsapi.AccountRef) string { return a.Username })
-		sort.Strings(names)
-		return fmt.Errorf("no account %q on that asset (have: %s)", account, strings.Join(names, ", "))
+		return accountListError(account, accts)
 	}
 	return nil
 }
