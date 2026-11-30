@@ -35,6 +35,7 @@ import (
 	"github.com/oekit/concurrency/async"
 	"github.com/oekit/concurrency/syncx"
 	"github.com/oekit/network/sshx"
+	"github.com/oekit/pkg/timex"
 	"golang.org/x/crypto/ssh"
 
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
@@ -96,6 +97,11 @@ type Pool struct {
 	// delegation settings, the asset resolver) are shared.
 	cfg  Config
 	ttl  time.Duration
+	// clk is the pool's single time source: lastUse writes, the reaper's
+	// idle test, the sweep ticker and the status report all read it, so a
+	// test that swaps in clocktest.FakeClock sees one coherent timeline
+	// instead of a mix of real and fake instants.
+	clk  timex.Clock
 	once sync.Once
 
 	// dial opens one new connection.
@@ -164,6 +170,7 @@ func NewPool(cfg Config, ttl time.Duration) *Pool {
 		gates: map[string]*syncx.Gate{},
 		cfg:   cfg,
 		ttl:   ttl,
+		clk:   timex.SystemClock{},
 	}
 	p.dial = func(ctx context.Context, cfg Config, asset, account string, timeout time.Duration) (*pooledConn, error) {
 		return dialPooled(ctx, cfg, asset, account, timeout)
@@ -296,7 +303,7 @@ func (p *Pool) get(ctx context.Context, cfg Config, asset, account string, timeo
 
 	p.mu.Lock()
 	if c, ok := p.conns[key]; ok && !c.broken.Load() {
-		c.lastUse = time.Now()
+		c.lastUse = p.clk.Now()
 		p.mu.Unlock()
 		p.sweep()
 		return c, true, nil
@@ -310,7 +317,7 @@ func (p *Pool) get(ctx context.Context, cfg Config, asset, account string, timeo
 	if c == nil {
 		return nil, false, fmt.Errorf("the connection dialer returned no connection")
 	}
-	c.lastUse = time.Now()
+	c.lastUse = p.clk.Now()
 	if c.assetName == "" {
 		c.assetName = ref.Name
 	}
@@ -341,7 +348,7 @@ func (p *Pool) release(c *pooledConn) {
 		return
 	}
 	p.mu.Lock()
-	c.lastUse = time.Now()
+	c.lastUse = p.clk.Now()
 	p.mu.Unlock()
 }
 
@@ -374,7 +381,7 @@ func (p *Pool) evict(c *pooledConn) {
 func (p *Pool) sweep() {
 	p.once.Do(func() {
 		async.GoSafeLabeled("koko-pool-sweep", func() {
-			ticker := time.NewTicker(poolSweepInterval)
+			ticker := p.clk.NewTicker(poolSweepInterval)
 			defer ticker.Stop()
 			for range ticker.C {
 				p.reap()
@@ -392,7 +399,7 @@ func (p *Pool) reap() {
 	p.mu.Lock()
 	var dead []*pooledConn
 	for key, c := range p.conns {
-		if time.Since(c.lastUse) <= p.ttl {
+		if p.clk.Since(c.lastUse) <= p.ttl {
 			continue
 		}
 		// TryLock, not Lock: a connection in use is skipped this round
@@ -457,7 +464,7 @@ func (p *Pool) Entries() []Entry {
 		out = append(out, Entry{
 			Asset:       c.assetName,
 			Account:     c.account,
-			IdleSeconds: round2(time.Since(c.lastUse).Seconds()),
+			IdleSeconds: round2(p.clk.Since(c.lastUse).Seconds()),
 			Identity:    c.identity,
 		})
 	}

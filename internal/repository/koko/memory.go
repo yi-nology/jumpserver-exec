@@ -32,6 +32,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/oekit/pkg/timex"
 )
 
 // DefaultBackendMemoryTTL is how long a remembered backend is trusted.
@@ -54,6 +56,11 @@ type BackendMemory struct {
 	mu      sync.Mutex
 	entries map[string]memoryEntry
 	ttl     time.Duration
+	// clk is the clock every expiry judgement reads. It defaults to
+	// timex.SystemClock; tests replace it with clocktest.FakeClock and
+	// Advance it, so the expiry cases need no real sleeping (a Sleep-based
+	// expiry test is a flake waiting for a loaded CI box).
+	clk timex.Clock
 }
 
 // memoryEntry is what is remembered about one bastion.
@@ -71,7 +78,7 @@ func NewBackendMemory(ttl time.Duration) *BackendMemory {
 	if ttl <= 0 {
 		return nil
 	}
-	return &BackendMemory{entries: map[string]memoryEntry{}, ttl: ttl}
+	return &BackendMemory{entries: map[string]memoryEntry{}, ttl: ttl, clk: timex.SystemClock{}}
 }
 
 // Preferred returns the backend that worked last time for this bastion.
@@ -89,7 +96,7 @@ func (m *BackendMemory) Preferred(bastion string) string {
 	if !ok {
 		return ""
 	}
-	if time.Since(e.at) > m.ttl {
+	if m.clk.Since(e.at) > m.ttl {
 		return ""
 	}
 	return e.backend
@@ -117,7 +124,7 @@ func (m *BackendMemory) Remember(bastion, backend string) {
 	if e, ok := m.entries[bastion]; ok && e.backend == backend {
 		return
 	}
-	m.entries[bastion] = memoryEntry{backend: backend, at: time.Now()}
+	m.entries[bastion] = memoryEntry{backend: backend, at: m.clk.Now()}
 }
 
 // Entries reports what is remembered, for the doctor.
@@ -133,12 +140,13 @@ func (m *BackendMemory) Entries() []MemoryEntry {
 	defer m.mu.Unlock()
 	out := make([]MemoryEntry, 0, len(m.entries))
 	for bastion, e := range m.entries {
+		age := m.clk.Since(e.at)
 		out = append(out, MemoryEntry{
 			Bastion: bastion,
 			Backend: e.backend,
 			At:      e.at,
-			Age:     time.Since(e.at),
-			Expired: time.Since(e.at) > m.ttl,
+			Age:     age,
+			Expired: age > m.ttl,
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Bastion < out[j].Bastion })

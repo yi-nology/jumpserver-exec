@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/oekit/concurrency/syncx"
+	"github.com/oekit/pkg/timex/clocktest"
 
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 )
@@ -142,6 +143,10 @@ func TestEvictWaitsForAConnectionThatIsInUse(t *testing.T) {
 func TestTheReaperLeavesBusyConnectionsAlone(t *testing.T) {
 	var dials int32
 	p := fakePool(20*time.Millisecond, &dials)
+	// The pool's whole timeline runs on this clock: lastUse writes, the
+	// reaper's idle test, and the backdating below all read the same one.
+	clk := clocktest.NewFakeClock(clocktest.TestEpoch())
+	p.clk = clk
 
 	c, _, err := p.get(context.Background(), Config{API: fakeAPI(t)}, "host-1", "", time.Second)
 	if err != nil {
@@ -155,7 +160,7 @@ func TestTheReaperLeavesBusyConnectionsAlone(t *testing.T) {
 
 	// Age the connection past the TTL, as if it had been idle — while a
 	// command holds it.
-	c.lastUse = time.Now().Add(-time.Second)
+	c.lastUse = clk.Now().Add(-time.Second)
 	p.reap()
 
 	if p.Size() != 1 {
@@ -168,13 +173,15 @@ func TestTheReaperLeavesBusyConnectionsAlone(t *testing.T) {
 func TestTheReaperCollectsIdleConnections(t *testing.T) {
 	var dials int32
 	p := fakePool(20*time.Millisecond, &dials)
+	clk := clocktest.NewFakeClock(clocktest.TestEpoch())
+	p.clk = clk
 
 	if _, _, err := p.get(context.Background(), Config{API: fakeAPI(t)}, "host-1", "", time.Second); err != nil {
 		t.Fatalf("get: %v", err)
 	}
 	p.mu.Lock()
 	for _, c := range p.conns {
-		c.lastUse = time.Now().Add(-time.Second)
+		c.lastUse = clk.Now().Add(-time.Second)
 	}
 	p.mu.Unlock()
 

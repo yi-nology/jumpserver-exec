@@ -4,6 +4,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/oekit/pkg/timex/clocktest"
 )
 
 // The memory is what keeps a bastion where the connection-token scheme is
@@ -29,12 +31,17 @@ func TestTheMemoryRemembersTheBackendThatWorked(t *testing.T) {
 // started working again has to be found again, and the only way to find it
 // is to try it.
 func TestTheMemoryExpires(t *testing.T) {
+	// A fake clock, not a Sleep: the expiry judgement reads m.clk, so the
+	// test advances past the TTL deterministically — a Sleep-based expiry
+	// test is a flake waiting for a loaded CI box.
+	clk := clocktest.NewFakeClock(clocktest.TestEpoch())
 	m := NewBackendMemory(20 * time.Millisecond)
+	m.clk = clk
 	m.Remember("10.0.0.1:2222", BackendTUI)
 	if got := m.Preferred("10.0.0.1:2222"); got != BackendTUI {
 		t.Fatalf("the memory says %q, want %q", got, BackendTUI)
 	}
-	time.Sleep(40 * time.Millisecond)
+	clk.Advance(40 * time.Millisecond)
 	if got := m.Preferred("10.0.0.1:2222"); got != "" {
 		t.Errorf("an expired memory still says %q", got)
 	}
@@ -66,11 +73,15 @@ func TestAZeroTTLDisablesTheMemory(t *testing.T) {
 // otherwise the other path is never tried and its recovery is hidden for as
 // long as the remembered one works.
 func TestTheMemoryExpiresEvenWhileTheBackendKeepsWorking(t *testing.T) {
+	clk := clocktest.NewFakeClock(clocktest.TestEpoch())
 	m := NewBackendMemory(30 * time.Millisecond)
+	m.clk = clk
 	m.Remember("10.0.0.1:2222", BackendTUI)
-	// The same backend works again, over and over.
+	// The same backend works again, over and over — time still passes
+	// (the clock advances), and a same-backend Remember never refreshes
+	// the recorded instant, so the memory still expires.
 	for i := 0; i < 5; i++ {
-		time.Sleep(10 * time.Millisecond)
+		clk.Advance(10 * time.Millisecond)
 		m.Remember("10.0.0.1:2222", BackendTUI)
 	}
 	if got := m.Preferred("10.0.0.1:2222"); got != "" {

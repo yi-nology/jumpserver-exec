@@ -11,24 +11,26 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/oekit/pkg/timex"
 )
 
 type Memory struct {
 	mu   sync.Mutex
 	ttl  time.Duration
 	hits map[string]time.Time // key → expiry
-	// now is the clock the expiry judgement reads. It defaults to
-	// time.Now; tests replace it with a hand-wound one so the expiry case
-	// needs no real sleeping (a Sleep-based expiry test is a flake waiting
-	// for a loaded CI box).
-	now func() time.Time
+	// clk is the clock the expiry judgement reads. It defaults to
+	// timex.SystemClock; tests replace it with clocktest.FakeClock and
+	// Advance it past the TTL so the expiry case needs no real sleeping
+	// (a Sleep-based expiry test is a flake waiting for a loaded CI box).
+	clk timex.Clock
 }
 
 func NewMemory(ttl time.Duration) *Memory {
 	if ttl < 0 {
 		ttl = 0
 	}
-	return &Memory{ttl: ttl, hits: make(map[string]time.Time), now: time.Now}
+	return &Memory{ttl: ttl, hits: make(map[string]time.Time), clk: timex.SystemClock{}}
 }
 
 func (m *Memory) Enabled() bool      { return m.ttl > 0 }
@@ -45,7 +47,7 @@ func (m *Memory) Grant(asset, command string) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	now := m.now()
+	now := m.clk.Now()
 	// 顺手清扫过期项：不扫的话 map 随每次授予单调增长，进程长跑后
 	// 留一堆永远命不中也不释放的死条目。
 	for k, exp := range m.hits {
@@ -64,7 +66,7 @@ func (m *Memory) Satisfied(asset, command string) (bool, time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	exp, ok := m.hits[Key(asset, command)]
-	if !ok || m.now().After(exp) {
+	if !ok || m.clk.Now().After(exp) {
 		return false, time.Time{}
 	}
 	return true, exp.Add(-m.ttl)

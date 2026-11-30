@@ -6,6 +6,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/oekit/pkg/timex/clocktest"
 )
 
 func TestMemoryGrantThenSatisfied(t *testing.T) {
@@ -27,24 +29,23 @@ func TestMemoryGrantThenSatisfied(t *testing.T) {
 }
 
 func TestMemoryExpiry(t *testing.T) {
-	m := NewMemory(50 * time.Millisecond)
-	// A hand-wound clock, not a Sleep: the expiry judgement reads m.now,
-	// so the test winds it past the TTL deterministically — a Sleep-based
+	// A fake clock, not a Sleep: the expiry judgement reads m.clk, so the
+	// test advances it past the TTL deterministically — a Sleep-based
 	// expiry test is a flake waiting for a loaded CI box.
-	now := time.Now()
-	m.now = func() time.Time { return now }
+	clk := clocktest.NewFakeClock(clocktest.TestEpoch())
+	m := NewMemory(50 * time.Millisecond)
+	m.clk = clk
 	m.Grant("a", "cmd")
-	now = now.Add(80 * time.Millisecond)
+	clk.Advance(80 * time.Millisecond)
 	if ok, _ := m.Satisfied("a", "cmd"); ok {
 		t.Fatal("expired approval still satisfied")
 	}
 	// And just before the expiry the SAME approval is still live — the
 	// boundary is the TTL, not "any later read".
 	m2 := NewMemory(50 * time.Millisecond)
-	at := time.Now()
-	m2.now = func() time.Time { return at }
+	m2.clk = clk
 	m2.Grant("a", "cmd")
-	at = at.Add(40 * time.Millisecond)
+	clk.Advance(40 * time.Millisecond)
 	if ok, _ := m2.Satisfied("a", "cmd"); !ok {
 		t.Fatal("live approval reported expired before the TTL ran out")
 	}
@@ -78,16 +79,16 @@ func TestMemoryConcurrentGrantAndSatisfied(t *testing.T) {
 // 授予时顺手清扫过期项：拨过期的钟后一次新的授予必须把死条目清掉，
 // map 不随授予次数单调增长。内部状态从测试同包可见，直接数。
 func TestGrantSweepsExpiredEntries(t *testing.T) {
+	clk := clocktest.NewFakeClock(clocktest.TestEpoch())
 	m := NewMemory(50 * time.Millisecond)
-	now := time.Now()
-	m.now = func() time.Time { return now }
+	m.clk = clk
 	m.Grant("a", "one")
 	m.Grant("a", "two")
 	if len(m.hits) != 2 {
 		t.Fatalf("hits = %d, want 2", len(m.hits))
 	}
-	now = now.Add(80 * time.Millisecond) // 两条都过期
-	m.Grant("a", "three")                // 这次授予必须顺手清掉前两条
+	clk.Advance(80 * time.Millisecond) // 两条都过期
+	m.Grant("a", "three")              // 这次授予必须顺手清掉前两条
 	if len(m.hits) != 1 {
 		t.Fatalf("expired entries not swept: hits = %d, want 1", len(m.hits))
 	}
