@@ -13,10 +13,10 @@ go 1.27.0
 
 require (
 	github.com/modelcontextprotocol/go-sdk v1.8.0
-	github.com/oekit/concurrency v0.38.1
-	github.com/oekit/logx v0.11.0
-	github.com/oekit/network v0.11.2
-	github.com/oekit/pkg v0.61.5
+	github.com/oekit/concurrency v0.42.0
+	github.com/oekit/logx v0.14.0
+	github.com/oekit/network v0.14.0
+	github.com/oekit/pkg v0.65.0
 	github.com/yi-nology/jumpserver-kit v0.13.0
 	golang.org/x/crypto v0.59.0
 )
@@ -74,12 +74,12 @@ require (
 	github.com/modern-go/reflect2 v1.0.2 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/nacos-group/nacos-sdk-go/v2 v2.3.6 // indirect
-	github.com/oagentkit/guardx v0.28.0 // indirect
-	github.com/oagentkit/tools v0.15.0 // indirect
-	github.com/oekit/bootstrap v0.7.13 // indirect
-	github.com/oekit/core v0.15.4 // indirect
-	github.com/oekit/kitex v0.8.3 // indirect
-	github.com/oekit/metrics v0.4.1 // indirect
+	github.com/oagentkit/guardx v0.30.0 // indirect
+	github.com/oagentkit/tools v0.17.0 // indirect
+	github.com/oekit/bootstrap v0.8.0 // indirect
+	github.com/oekit/core v0.21.0 // indirect
+	github.com/oekit/kitex v0.10.4 // indirect
+	github.com/oekit/metrics v0.4.3 // indirect
 	github.com/opentracing/opentracing-go v1.2.1-0.20220228012449-10b1cf09e00b // indirect
 	github.com/orcaman/concurrent-map v1.0.0 // indirect
 	github.com/pandatix/go-abnf v0.5.5 // indirect
