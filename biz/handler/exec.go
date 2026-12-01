@@ -21,16 +21,16 @@ import (
 // bastion, and check whether the bastion can open a shell on it at all.
 func RegisterExecTools(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 	// ⚠️ The approval memory relaxes ONLY the confirmation gate, never the
-	// read-only mode. The read-only refusal belongs to the registry gate,
-	// which runs before any handler — but the gate's whitelist currently
-	// short-circuits the read-only intercept for conditional-confirmation
-	// tools (measured 2026-11-17: the capability stage answers
-	// "白名单放行" for a registered write tool in read-only mode), so the
-	// call can reach this body. If it does, a live remembered approval
-	// must not be the thing that lets a dangerous command run. The memory
-	// is therefore inert in read-only mode: the plain risk verdict
-	// stands, exactly as with no memory at all. (When the kit gate fixes
-	// the short-circuit, this backstop becomes unreachable and can go.)
+	// read-only mode. Since kit #38 the read-only refusal belongs to the
+	// registry gate and runs BEFORE any handler — a registered write tool
+	// never reaches this body under JMS_READ_ONLY=1. The nil below is
+	// therefore defense in depth: it keeps the memory inert even if a
+	// future wiring regression lets a call through, so a live remembered
+	// approval can never be the thing that lets a dangerous command run
+	// in read-only mode. (Before kit #38 the gate's whitelist
+	// short-circuited the read-only intercept — measured 2026-11-17 —
+	// and this nil was the only line standing between the memory and an
+	// executed command.)
 	if cfg.ReadOnly {
 		mem = nil
 	}

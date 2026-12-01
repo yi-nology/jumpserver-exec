@@ -49,9 +49,9 @@ type approvalMemory interface {
 // widening is how a remembered rm -rf /tmp/x becomes a licence for
 // rm -rf /var. And the memory only ever RELAXES the confirmation gate,
 // never the read-only mode: the registration functions pass nil in
-// read-only mode (the gate's whitelist currently lets conditional write
-// tools reach the handler there), so under JMS_READ_ONLY=1 this degrades
-// to the plain risk verdict.
+// read-only mode (since kit #38 the registry gate refuses those tools
+// before any handler; the nil is defense in depth behind it), so under
+// JMS_READ_ONLY=1 this degrades to the plain risk verdict.
 func rehearsalM(mem approvalMemory, asset, command string, class jms.CommandClass, confirm bool, dryRun bool) (riskClass string, would bool, blocked string, note string) {
 	riskClass = class.String()
 	if !risk.RequiresConfirmation(class) {

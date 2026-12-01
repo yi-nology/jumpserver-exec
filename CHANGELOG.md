@@ -47,11 +47,12 @@
   `oagentkit/tools v0.15.0 → v0.17.0`。本仓 BREAKING 面为零（未用
   `pkg/config`〔v0.65 已删〕、`container.Queue`、ratelimit、wsutil、mq v1）；
   `restore-go-modcache.sh` 清单逐版本同步。
-- **框架能力收编**（生产行为零变化）：屏幕尾截断收编 `stringx.LastN`
-  （手写 rune 循环删除）、传输诊断截断直用 `stringx.FirstN`（删别名
-  `truncStr`）、账号匹配与「no account」报错抽 `findAccount` /
-  `accountListError` 单源（TUI 预检与令牌选号两份拷贝合一，措辞逐字不变）、
-  serve 入口两处裸 `Fprintf` 收编 `logx.Error/Warn`。
+- **框架能力收编**：屏幕尾截断收编 `stringx.LastN`（手写 rune 循环删除）、
+  传输诊断截断直用 `stringx.FirstN`（删别名 `truncStr`）、账号匹配与
+  「no account」报错抽 `findAccount` / `accountListError` 单源（TUI 预检与
+  令牌选号两份拷贝合一，措辞逐字不变）—— 此三项生产行为零变化；serve 入口
+  两处裸 `Fprintf` 收编 `logx.Error/Warn`，**stderr 从纯文本改为结构化 JSON**
+  （仓内零消费方；`faces.Run` 失败路径仍走原 stderr 参数）。
 - **三处时间源收编 `timex.Clock`**（pkg v0.64 新原语）：审批记忆、后端记忆、
   连接池（lastUse 写入 / reaper 空闲判定 / sweep ticker / 状态上报走同一个
   时钟）——生产缺省 `SystemClock`，行为零变化；测试换 `clocktest.FakeClock`，
@@ -59,7 +60,11 @@
 - **底座升到 kit v0.14.0**（与管理面同步）：接入只读模式安全修复 #38 ——
   `JMS_READ_ONLY=1` 下条件写工具在 registry gate 直接被拒（此前 guardx
   白名单短路可直达 handler）；`TestApprovalMemoryDoesNotBypassReadOnlyMode`
-  改钉新拒绝位置。
+  改钉新拒绝位置。⚠️ **行为翻转**：`jmsx_collect` / `jmsx_collect_multi`
+  此前在只读模式下经白名单短路**实际可用**（文档曾承诺「只留采集与清单」），
+  现在与其余写工具一样被拒 —— collect 承载调用方命令，是命令执行器不是
+  读取器（policy 表与 kit 只读矩阵本就这么判）；`docs/CONFIGURATION.md`
+  与 `AGENTS.md` 已同步为实际保留集合（读类七个）。
 - **工具数 18 → 19**（无 REST 凭据时 17 → 18）：新增 `jmsx_bg_cancel`；
   `jmsx_inventory` 仍只在有 REST 凭据时注册。文档（README / AGENTS.md /
   CONFIGURATION.md / KOKO-NOTES.md）与 skills 工具表同步。

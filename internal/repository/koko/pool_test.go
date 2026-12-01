@@ -55,6 +55,10 @@ func fakeAPI(t *testing.T) *jmsapi.Client {
 
 // fakePool returns a pool whose dialer counts its calls and hands back a
 // connection with no client, so nothing touches the network.
+//
+// A test that swaps p.clk for a FakeClock must do it BEFORE the first
+// get: the sweep goroutine (started by the first get) reads p.clk
+// unsynchronised, so injecting later would be a data race.
 func fakePool(ttl time.Duration, dials *int32) *Pool {
 	p := NewPool(Config{}, ttl)
 	p.dial = func(ctx context.Context, cfg Config, asset, account string, timeout time.Duration) (*pooledConn, error) {
@@ -159,8 +163,11 @@ func TestTheReaperLeavesBusyConnectionsAlone(t *testing.T) {
 	defer release()
 
 	// Age the connection past the TTL, as if it had been idle — while a
-	// command holds it.
+	// command holds it. Under the pool's lock, same as the idle test
+	// below: lastUse is pool state.
+	p.mu.Lock()
 	c.lastUse = clk.Now().Add(-time.Second)
+	p.mu.Unlock()
 	p.reap()
 
 	if p.Size() != 1 {

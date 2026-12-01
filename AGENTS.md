@@ -305,7 +305,10 @@ SSH 协议给了一个精确的判据：服务器**先回包再执行**（RFC 42
 ### 2.11 命令与工具的行为约定
 
 - **命令以资产账号身份执行，不提权** —— 要 root 自己写 `sudo -n`。
-- 执行面另外提供**只读模式**（`JMS_READ_ONLY=1` 拒掉所有写工具，只留采集与清单）。
+- 执行面另外提供**只读模式**（`JMS_READ_ONLY=1` 拒掉一切非读工具，只留读类七个：
+  inventory / reachable / get_file / get_dir / session_cost / pool_status / audit_query）。
+  ⚠️ `jmsx_collect` / `jmsx_collect_multi` **也在此列被拒**（kit#38 起）：它们带的是
+  调用方的命令，是命令执行器不是读取器 —— 此前经 guardx 白名单短路实际可达。
 - 执行面的命令工具都有 `dry_run=true`（`jmsx_exec` / `jmsx_run` / `jmsx_collect` /
   `jmsx_collect_multi` / `jmsx_exec_multi`）：不执行，只报「这条命令被判成什么、
   会不会执行」。

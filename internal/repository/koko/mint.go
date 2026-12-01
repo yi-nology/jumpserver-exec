@@ -81,6 +81,9 @@ func openOwnConnection(ctx context.Context, cfg Config, asset, account string, t
 		client:   client,
 		gate:     syncx.NewGate(1),
 		done:     make(chan struct{}),
+		// Wall clock on purpose: this OWN connection never enters the
+		// pool's map (only dialPooled results do), so the pool's clock
+		// (p.clk) never reads this stamp — reap/Entries cannot see it.
 		lastUse:  time.Now(),
 		account:  acct.Username,
 		identity: tok.User,
