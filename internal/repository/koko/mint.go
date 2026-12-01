@@ -78,9 +78,9 @@ func openOwnConnection(ctx context.Context, cfg Config, asset, account string, t
 		return nil, err
 	}
 	conn := &pooledConn{
-		client:   client,
-		gate:     syncx.NewGate(1),
-		done:     make(chan struct{}),
+		client: client,
+		gate:   syncx.NewGate(1),
+		done:   make(chan struct{}),
 		// Wall clock on purpose: this OWN connection never enters the
 		// pool's map (only dialPooled results do), so the pool's clock
 		// (p.clk) never reads this stamp — reap/Entries cannot see it.

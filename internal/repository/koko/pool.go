@@ -95,8 +95,8 @@ type Pool struct {
 	// cfg is how a new connection is made. It is a copy of the
 	// configuration, and the pointers inside it (the API client, the
 	// delegation settings, the asset resolver) are shared.
-	cfg  Config
-	ttl  time.Duration
+	cfg Config
+	ttl time.Duration
 	// clk is the pool's single time source: lastUse writes, the reaper's
 	// idle test, the sweep ticker and the status report all read it, so a
 	// test that swaps in clocktest.FakeClock sees one coherent timeline
