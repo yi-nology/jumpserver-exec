@@ -41,6 +41,7 @@ require (
 	github.com/aliyun/credentials-go v1.4.14 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/boombuler/barcode v1.1.0 // indirect
+	github.com/buger/jsonparser v1.1.1 // indirect
 	github.com/bytedance/gopkg v0.1.4 // indirect
 	github.com/bytedance/sonic v1.15.5 // indirect
 	github.com/bytedance/sonic/loader v0.5.3 // indirect
@@ -59,6 +60,7 @@ require (
 	github.com/cloudwego/thriftgo v0.4.5 // indirect
 	github.com/deckarep/golang-set v1.8.0 // indirect
 	github.com/fatih/structtag v1.2.0 // indirect
+	github.com/golang/mock v1.6.0 // indirect
 	github.com/golang/protobuf v1.5.4 // indirect
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/google/pprof v0.0.0-20261111065629-49901cbc7227 // indirect
@@ -80,6 +82,8 @@ require (
 	github.com/oekit/core v0.21.0 // indirect
 	github.com/oekit/kitex v0.10.4 // indirect
 	github.com/oekit/metrics v0.4.3 // indirect
+	github.com/oekit/registry v0.10.0 // indirect
+	github.com/oekit/registry/nacos v0.2.0 // indirect
 	github.com/opentracing/opentracing-go v1.2.1-0.20220228012449-10b1cf09e00b // indirect
 	github.com/orcaman/concurrent-map v1.0.0 // indirect
 	github.com/pandatix/go-abnf v0.5.5 // indirect
