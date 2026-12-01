@@ -5,8 +5,14 @@
 
 ## [Unreleased]
 
+### 变更
+
 ### 新增
 
+### 修复
+
+## [0.17.0] - 2026-12-01
+### 新增
 - **后台命令可取消**（借鉴 kael）：新工具 `jmsx_bg_cancel` —— 按 `.pid` 标记
   `kill -TERM` 整个进程组（setsid 后该 pid 即进程组组长），5 秒未退报
   `still_running`（不假设已死）；早已结束不动它的 `.rc`（`already_finished`），
@@ -29,7 +35,6 @@
   （默认 `0` 不启用；需 `>=1s` 才有效，亚秒值截断为 0 会立即 timeout）。
 
 ### 变更
-
 - **依赖全面升级**（oekit / oagentkit 11 项）：`oekit/pkg v0.44.0 → v0.52.0`、
   `oekit/network v0.10.1 → v0.11.2`、`oekit/concurrency v0.33.0 → v0.38.1`、
   `oekit/logx v0.9.2 → v0.11.0`、`oekit/bootstrap v0.7.6 → v0.7.13`、
@@ -68,7 +73,6 @@
 - **工具数 18 → 19**（无 REST 凭据时 17 → 18）：新增 `jmsx_bg_cancel`；
   `jmsx_inventory` 仍只在有 REST 凭据时注册。文档（README / AGENTS.md /
   CONFIGURATION.md / KOKO-NOTES.md）与 skills 工具表同步。
-
 ## [0.16.1] - 2026-11-12
 
 > 说明：本段内容随 v0.16.1 首次发布。v0.16.0 tag 仅为依赖地板标记（无 release
