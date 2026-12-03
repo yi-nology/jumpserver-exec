@@ -278,6 +278,48 @@ func TestPickAccountChoosesDeterministicallyWhenNoneIsNamed(t *testing.T) {
 	}
 }
 
+// Dynamic accounts (@INPUT/@USER/@ANON) ask for a username at connect time,
+// which the connection-token path cannot supply: they are never a candidate,
+// and naming one is refused with a reason.
+func TestPickAccountSkipsDynamicAccounts(t *testing.T) {
+	accts := []map[string]any{
+		{"id": "d1", "name": "手动输入", "username": "@INPUT", "is_active": true},
+		{"id": "a1", "name": "root", "username": "root", "is_active": true},
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": "asset-1", "accounts": accts})
+	}))
+	defer srv.Close()
+	c := jmsapi.New(jmsapi.Options{BaseURL: srv.URL, Token: "t", HTTPClient: srv.Client()})
+
+	got, err := pickAccount(context.Background(), Config{API: c}, "asset-1", "")
+	if err != nil {
+		t.Fatalf("pickAccount: %v", err)
+	}
+	if got.ID != "a1" {
+		t.Errorf("picked %q, want the static account, never @INPUT", got.ID)
+	}
+	if _, err := pickAccount(context.Background(), Config{API: c}, "asset-1", "@INPUT"); err == nil {
+		t.Error("a dynamic account was accepted by name")
+	}
+}
+
+func TestPickAccountRefusesAnAssetWithOnlyDynamicAccounts(t *testing.T) {
+	accts := []map[string]any{
+		{"id": "d1", "name": "手动输入", "username": "@INPUT", "is_active": true},
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": "asset-1", "accounts": accts})
+	}))
+	defer srv.Close()
+	c := jmsapi.New(jmsapi.Options{BaseURL: srv.URL, Token: "t", HTTPClient: srv.Client()})
+	if _, err := pickAccount(context.Background(), Config{API: c}, "asset-1", ""); err == nil {
+		t.Error("an asset with only @INPUT accounts produced a session account")
+	}
+}
+
 func TestTheMergedBufferLosesNothingWhenBothStreamsWrite(t *testing.T) {
 	// stdout and stderr are copied by two goroutines inside x/crypto/ssh,
 	// so the buffer they share has to be safe for concurrent writes. A plain
@@ -354,5 +396,46 @@ func TestAMissingAPIClientIsTheSchemeBeingUnavailable(t *testing.T) {
 	}
 	if !errors.Is(err, ErrTokenUnavailable) {
 		t.Errorf("a missing API client was not classified as the scheme being unavailable: %v", err)
+	}
+}
+
+// The account ID is an accepted reference (the raw token API speaks UUIDs),
+// and a username wins over a display name that collides with it.
+func TestFindAccountMatchesUUIDAndPrefersTheUsername(t *testing.T) {
+	accts := []jmsapi.AccountRef{
+		{ID: "u-1", Name: "ops", Username: "dba", Active: true},
+		{ID: "u-2", Name: "运维", Username: "ops", Active: true},
+	}
+	if a, n := findAccount(accts, "u-2"); n != 1 || a.ID != "u-2" {
+		t.Errorf("by UUID: id=%q matches=%d", a.ID, n)
+	}
+	if a, n := findAccount(accts, "ops"); n != 1 || a.ID != "u-2" {
+		t.Errorf("username must win over a display name: id=%q matches=%d", a.ID, n)
+	}
+	if a, n := findAccount(accts, "运维"); n != 1 || a.ID != "u-2" {
+		t.Errorf("by display name: id=%q matches=%d", a.ID, n)
+	}
+	dup := []jmsapi.AccountRef{
+		{ID: "a", Name: "shared", Username: "u1"},
+		{ID: "b", Name: "shared", Username: "u2"},
+	}
+	if _, n := findAccount(dup, "shared"); n != 2 {
+		t.Errorf("an ambiguous display name reported %d matches, want 2", n)
+	}
+}
+
+func TestPickAccountAcceptsTheUUID(t *testing.T) {
+	accts := []map[string]any{
+		{"id": "acc-1", "name": "ops", "username": "ops", "is_active": true},
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": "asset-1", "accounts": accts})
+	}))
+	defer srv.Close()
+	c := jmsapi.New(jmsapi.Options{BaseURL: srv.URL, Token: "t", HTTPClient: srv.Client()})
+	got, err := pickAccount(context.Background(), Config{API: c}, "asset-1", "acc-1")
+	if err != nil || got.ID != "acc-1" {
+		t.Errorf("picked %q, err=%v; want the account named by its UUID", got.ID, err)
 	}
 }

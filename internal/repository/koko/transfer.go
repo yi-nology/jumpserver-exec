@@ -854,6 +854,11 @@ type GetResult struct {
 	Bytes      int
 	Truncated  bool
 	Available  int64
+	// Whole says the read covered the WHOLE file (offset 0 and every byte).
+	// It is decided here, on the bytes that were actually read — the caller
+	// must not re-derive it from the request (a length larger than the file
+	// is still a whole-file read).
+	Whole bool
 	// Offset and Length describe the window that was actually read. Offset is
 	// the byte offset in the remote file, Length the number of bytes returned.
 	Offset int64
@@ -937,12 +942,25 @@ func (s *Session) GetFileRange(remotePath, localPath string, offset, length int6
 	if length > 0 && length < want {
 		want = length
 	}
+	// A read is WHOLE only when it starts at 0 and runs to the end. The
+	// distinction decides two things below: whether the host's whole-file
+	// checksum is comparable at all, and whether "truncated" means "you asked
+	// for a window" or "the download came back short".
+	full := offset == 0 && want == avail
 
 	// The host's checksum for the file, taken before the read so that a file
 	// changing under us shows up as a mismatch rather than as a silent lie.
 	// A read that fails here leaves an empty checksum, which the comparison
 	// below reports as a mismatch rather than as a silent success.
-	remoteSum, _ := s.SHA256Prefix(remotePath, timeout)
+	//
+	// ⚠️ Only for a WHOLE-file read: the hash of the file can never equal the
+	// hash of a window, so fetching it for a window cost a round trip only to
+	// guarantee a "mismatch" — the fields that said so were then misread as a
+	// corrupt download.
+	var remoteSum string
+	if full {
+		remoteSum, _ = s.SHA256Prefix(remotePath, timeout)
+	}
 
 	raw, err := s.backend.PullBytes(remotePath, offset, want, timeout)
 	if err != nil {
@@ -970,20 +988,17 @@ func (s *Session) GetFileRange(remotePath, localPath string, offset, length int6
 	// lands in a local file that then gets used.
 	local := Sha256Prefix(raw)
 	remote := strings.TrimSpace(remoteSum)
-	checksumMatch := remote != "" && remote == local
+	checksumMatch := full && remote != "" && remote == local
 
 	res := &GetResult{
 		Asset: s.asset, RemotePath: remotePath, LocalPath: localPath,
-		Bytes: len(raw), Truncated: false, Available: avail,
+		Bytes: len(raw), Truncated: !full, Available: avail, Whole: full,
 		Offset: offset, Length: int64(len(raw)),
 		Seconds:       time.Since(start).Seconds(),
 		Content:       string(raw),
 		LocalSHA256:   local,
 		RemoteSHA256:  remote,
 		ChecksumMatch: checksumMatch,
-	}
-	if !checksumMatch {
-		res.Truncated = true
 	}
 	return res, nil
 }
@@ -1184,8 +1199,19 @@ type DirRelayResult struct {
 // The archive streams straight through, so there is no arrival proof here —
 // a caller that needs one runs a sha256 check itself (jmsx_exec) or moves
 // the tree in two honest hops (GetDir then PutDir), which DOES verify.
-func RelayDir(ctx context.Context, cfg Config, srcAsset, srcPath, dstAsset, dstPath string, timeout time.Duration) (*DirRelayResult, error) {
+func RelayDir(ctx context.Context, cfg Config, srcAsset, srcPath, dstAsset, dstPath, srcAccount, dstAccount string, timeout time.Duration) (*DirRelayResult, error) {
 	started := time.Now()
+
+	// Both ends must carry bytes on their command channel; the terminal
+	// path cannot (it types into a pane, and every chunk would overwrite the
+	// last). Refuse before resolving or opening anything: without a REST
+	// client there is no resolver at all, and the old path nil-dereferenced
+	// instead of naming the backend the caller needs.
+	if cfg.API == nil {
+		return nil, fmt.Errorf("%w: relaying a directory needs the connection-token backend; "+
+			"the bastion's REST API is not configured (JUMPSERVER_URL and JUMPSERVER_TOKEN)",
+			ErrTokenUnavailable)
+	}
 
 	// Same identity rule as Relay: one machine spelled two ways must not
 	// stream a tree onto itself (tar reading and writing the same tree
@@ -1211,12 +1237,12 @@ func RelayDir(ctx context.Context, cfg Config, srcAsset, srcPath, dstAsset, dstP
 		return nil, err
 	}
 
-	src, err := OpenSession(ctx, cfg, srcAsset, timeout)
+	src, err := OpenSession(ctx, cfg, srcAsset, srcAccount, timeout)
 	if err != nil {
 		return nil, fmt.Errorf("open the source session on %s: %w", srcAsset, err)
 	}
 	defer src.Close()
-	dst, err := OpenSession(ctx, cfg, dstAsset, timeout)
+	dst, err := OpenSession(ctx, cfg, dstAsset, dstAccount, timeout)
 	if err != nil {
 		return nil, fmt.Errorf("open the destination session on %s: %w", dstAsset, err)
 	}
@@ -1351,8 +1377,19 @@ const relayChunkBytes = 4 * 1024 * 1024
 // screen, so it can neither append to a file nor carry the bytes without
 // base64 — and a relay that could not append would overwrite the
 // destination with every chunk.
-func Relay(ctx context.Context, cfg Config, srcAsset, srcPath, dstAsset, dstPath string, timeout time.Duration) (*RelayResult, error) {
+func Relay(ctx context.Context, cfg Config, srcAsset, srcPath, dstAsset, dstPath, srcAccount, dstAccount string, timeout time.Duration) (*RelayResult, error) {
 	started := time.Now()
+
+	// A relay streams bytes from one machine's channel straight onto the
+	// other's: both must carry them, and the terminal path cannot. Refuse
+	// before resolving or opening anything — without a REST client there is
+	// no resolver at all, and the old path nil-dereferenced instead of
+	// naming the backend the caller needs.
+	if cfg.API == nil {
+		return nil, fmt.Errorf("%w: relaying needs the connection-token backend; "+
+			"the bastion's REST API is not configured (JUMPSERVER_URL and JUMPSERVER_TOKEN)",
+			ErrTokenUnavailable)
+	}
 
 	// The two ends are compared by IDENTITY, not by the spelling the
 	// caller used: "node-071" and "192.0.2.71" are one machine, and a
@@ -1378,12 +1415,12 @@ func Relay(ctx context.Context, cfg Config, srcAsset, srcPath, dstAsset, dstPath
 		return nil, err
 	}
 
-	src, err := OpenSession(ctx, cfg, srcAsset, timeout)
+	src, err := OpenSession(ctx, cfg, srcAsset, srcAccount, timeout)
 	if err != nil {
 		return nil, fmt.Errorf("open the source session on %s: %w", srcAsset, err)
 	}
 	defer src.Close()
-	dst, err := OpenSession(ctx, cfg, dstAsset, timeout)
+	dst, err := OpenSession(ctx, cfg, dstAsset, dstAccount, timeout)
 	if err != nil {
 		return nil, fmt.Errorf("open the destination session on %s: %w", dstAsset, err)
 	}

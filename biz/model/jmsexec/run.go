@@ -298,6 +298,7 @@ type BatchResult struct {
 	Error        *string       `thrift:"error,10,optional" json:"error,omitempty"`
 	Partial      *bool         `thrift:"partial,11,optional" json:"partial,omitempty"`
 	Delivery     *string       `thrift:"delivery,12,optional" json:"delivery,omitempty"`
+	Account      *string       `thrift:"account,13,optional" json:"account,omitempty"`
 }
 
 func NewBatchResult() *BatchResult {
@@ -410,6 +411,15 @@ func (p *BatchResult) GetDelivery() (v string) {
 	return *p.Delivery
 }
 
+var BatchResult_Account_DEFAULT string
+
+func (p *BatchResult) GetAccount() (v string) {
+	if !p.IsSetAccount() {
+		return BatchResult_Account_DEFAULT
+	}
+	return *p.Account
+}
+
 func (p *BatchResult) IsSetCommands() bool {
 	return p.Commands != nil
 }
@@ -452,6 +462,10 @@ func (p *BatchResult) IsSetPartial() bool {
 
 func (p *BatchResult) IsSetDelivery() bool {
 	return p.Delivery != nil
+}
+
+func (p *BatchResult) IsSetAccount() bool {
+	return p.Account != nil
 }
 
 func (p *BatchResult) String() string {

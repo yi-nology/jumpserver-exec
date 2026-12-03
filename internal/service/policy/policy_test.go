@@ -202,7 +202,7 @@ func TestReadOnlyModeRefusesWrites(t *testing.T) {
 // session.
 func TestApprovalMemoryDoesNotBypassReadOnlyMode(t *testing.T) {
 	mem := NewMemory(10 * time.Minute)
-	mem.Grant("10.0.0.1", "rm -rf /var/lib/x")
+	mem.Grant("10.0.0.1", "", "rm -rf /var/lib/x")
 
 	// ⚠️ The session's ReadOnly option and the handler's cfg.ReadOnly are
 	// wired from ONE configuration in the real server (router.New); a

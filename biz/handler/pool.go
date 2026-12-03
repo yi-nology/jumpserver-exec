@@ -89,14 +89,15 @@ func registerPoolStatusTool(r *reg.Registry, cfg config.Config) {
 func registerSessionCostTool(r *reg.Registry, cfg config.Config) {
 
 	type infoArgs struct {
-		Asset string `json:"asset" jsonschema:"asset name or address"`
+		Asset   string `json:"asset" jsonschema:"asset name or address"`
+		Account string `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
 	}
 
 	reg.Add(r, &mcp.Tool{
 		Name:         "jmsx_session_cost",
 		Description:  "Report what one bastion session costs: how long opening it takes and how much a session-based tool call saves versus repeated jmsx_exec calls. Use it to price a sweep before running it: opening the session is what a fleet sweep really pays, not the commands. The answer names the backend the session was opened with, because the two cost very differently.",
 		OutputSchema: render.Schema[jmsexec.SessionCostResult]()}, func(ctx context.Context, _ *mcp.CallToolRequest, args infoArgs) (*mcp.CallToolResult, any, error) {
-		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, 120*time.Second)
+		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, 120*time.Second)
 		if err != nil {
 			return fail(err)
 		}

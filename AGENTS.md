@@ -161,7 +161,7 @@ hz 的 `router.go` / `router_gen.go` 在这里没有对应物：HTTP 面的路�
 - **koko TUI**（兜底）：走一遍资产面板，**7.25~9.12s**。
 - ⚠️ **只有令牌「机制」不可用时**（端点不存在、部署不提供）才回退 TUI；
   资产本身的问题（没账号、没权限）**不回退** —— TUI 也会以同样理由失败，只是慢十秒。
-- ⚠️ **`account` 要账号 UUID**（v4/v5 都是），填账号名/alias 会被拒（`perm_account_invalid`）。
+- ⚠️ **直连令牌 API 时 `account` 要账号 UUID**（v4/v5 都是），填账号名/alias 会被拒（`perm_account_invalid`）。**工具层的 `account` 入参收用户名/显示名**，令牌路径在本地解析成 UUID —— 这句说的是请求体，不是工具入参。
   这就是「koko 拒绝连接令牌」这个错误结论的来源（第三方仓说 v4 要 alias）。
   ⚠️ **那条说法只对动态账号成立**：v4 的 `get_asset_accounts_by_alias` 见到 UUID 就按 id 查，
   且普通账号的 `Account.alias` 本就等于它的 id ⇒ **UUID 在 v4 上照样通**。
@@ -207,9 +207,9 @@ hz 的 `router.go` / `router_gen.go` 在这里没有对应物：HTTP 面的路�
 ⚠️ **只在「命令没投递」这一支**（`errNotDelivered`）—— 换路执行是**第一次投递**，
 不是重放；「已投递绝不重放」那条规矩仍然成立。
 答复的 `via` 写**实际走的那条路**（降级后不再说「连接令牌」）。
-⚠️ 降级后**账号是未知的**（终端路径由 koko 选账号，我们不选）⇒ 宁可说不知道，
-也不报令牌路径解析出来的那个账号 —— 报错了就是在说「它以 opsuser 跑的」，
-而它可能以 root 跑的。身份（identity）则是已知的：走终端时堡垒机授权的就是那个用户。
+⚠️ 降级后**账号不再是未知的**：把令牌路径解析出的账号带过去 —— 新版 TUI 按名选，
+旧面板只能核对（选不了就报错），所以答案里的 `account` 是实际登录名。
+身份（identity）则是已知的：走终端时堡垒机授权的就是那个用户。
 
 ### 2.4 连接是池化的
 
@@ -283,7 +283,7 @@ SSH 协议给了一个精确的判据：服务器**先回包再执行**（RFC 42
   `JUMPSERVER_TIMEOUT` / 限流），**别再在代码里 `os.Getenv` 或硬编码堡垒机地址**。
   没有 token 时 `Config.APIClient()` 返回 nil：`jmsx_inventory` 停用，令牌后端也停用
   （于是走 TUI 兜底）。
-- ⚠️ **`account` 必须是账号 UUID**（不是名字/alias）；资产清单在执行面**缓存 5 分钟**：
+- ⚠️ **直连令牌 API 时 `account` 必须是账号 UUID**；工具入参 `account` 收用户名/显示名（执行面解析成 UUID）。资产清单在执行面**缓存 5 分钟**：
   多机扫描每台机器都要解析一次资产，没有缓存就会「每台机器拉一次全量资产清单」，
   扫描时间全花在列清单上。
 
@@ -304,7 +304,8 @@ SSH 协议给了一个精确的判据：服务器**先回包再执行**（RFC 42
 
 ### 2.11 命令与工具的行为约定
 
-- **命令以资产账号身份执行，不提权** —— 要 root 自己写 `sudo -n`。
+- **命令以选定的资产账号身份执行，不提权** —— 要提权自己写 `sudo -n`；选中的账号可能本身就是 root，答案的 `account` 写明实际登录名。
+- **账号选择**：所有开会话的工具都有可选 `account`（用户名/显示名；令牌路径也收 UUID）。不传时令牌路径按「启用 → 非特权 → 用户名最小」选；新版 koko TUI **多账号时拒绝自动选**并列出账号；动态账号（`@INPUT`/`@USER`/`@ANON`）不自动选。`jmsx_exec` / `jmsx_run` 答案里的 `account` 是实际登录名（其余工具的结果契约暂不带这个字段，但入参同样生效）。
 - 执行面另外提供**只读模式**（`JMS_READ_ONLY=1` 拒掉一切非读工具，只留读类七个：
   inventory / reachable / get_file / get_dir / session_cost / pool_status / audit_query）。
   ⚠️ `jmsx_collect` / `jmsx_collect_multi` **也在此列被拒**（kit#38 起）：它们带的是
@@ -321,10 +322,13 @@ SSH 协议给了一个精确的判据：服务器**先回包再执行**（RFC 42
   `JMS_APPROVAL_MEMORY_TTL`（默认 10m）窗口内可复用 —— 第二次调用免确认，
   但**只免确认，不免留痕**：命中与授予都写进答复的 `note`（留痕可见）。
   ⚠️ `dry_run=true` 的排练**不授予**记忆（零副作用）。设 `0` 关闭。
-- **后台命令是五态**（kael 词汇）：`jmsx_bg_check` 的 `state` 是
+- **后台命令是五态 + `missing`**（kael 词汇）：`jmsx_bg_check` 的 `state` 是
   `running` / `success` / `error` / `cancelled` / `timeout` ——
   协议层打印的 `FINISHED` 由解析层按退出码映射成 success/error；
   `timeout` 态只在 `JMS_BG_TTL>0` 时存在（默认 0，无超时态）。
+  `missing` **不是生命周期态**：那个路径上没有输出文件也没有任何标记
+  （从未启动，或已被 cleanup 清掉）—— 它**不是 `running`**
+  （曾经误报 `running`，调用方会永远轮询一个不存在的任务）。
   要中止用 `jmsx_bg_cancel`（无条件 `confirm=true`，按 `.pid` 标记杀整个进程组；
   老任务没有 `.pid` 报 `no_marker`）。
 

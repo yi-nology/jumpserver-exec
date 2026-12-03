@@ -104,6 +104,15 @@ func openOwnConnection(ctx context.Context, cfg Config, asset, account string, t
 // later), while an API that cannot be reached is a problem with the
 // MECHANISM (the terminal does not need the API at all).
 func resolveAsset(ctx context.Context, cfg Config, asset string) (jmsapi.AssetRef, error) {
+	// No REST client means nobody to resolve against. The session paths gate
+	// on this before calling (backend.go / pool.go), but the door itself must
+	// be safe: relay used to fall through to cfg.API.ResolveAsset and panic
+	// on a TUI-only deployment instead of naming the missing backend.
+	if cfg.API == nil {
+		return jmsapi.AssetRef{}, fmt.Errorf(
+			"%w: the bastion's REST API is not configured (JUMPSERVER_URL and JUMPSERVER_TOKEN)",
+			ErrTokenUnavailable)
+	}
 	if cfg.Assets != nil {
 		out, err := cfg.Assets.Resolve(ctx, cfg.API, []string{asset})
 		if err != nil {
@@ -166,20 +175,34 @@ func pickAccount(ctx context.Context, cfg Config, assetID, want string) (jmsapi.
 			"grants no account cannot be logged into)", ErrNoAccountOnAsset)
 	}
 	if want != "" {
-		if a, ok := findAccount(accts, want); ok {
-			return a, nil
+		a, matches := findAccount(accts, want)
+		switch {
+		case matches > 1:
+			return jmsapi.AccountRef{}, fmt.Errorf("account %q matches %d accounts on the "+
+				"asset; use the username", want, matches)
+		case matches == 0:
+			return jmsapi.AccountRef{}, accountListError(want, accts)
 		}
-		return jmsapi.AccountRef{}, accountListError(want, accts)
+		if isDynamicAccount(a) {
+			return jmsapi.AccountRef{}, fmt.Errorf("account %q is a dynamic JumpServer "+
+				"account: the login name is chosen when connecting, and this client cannot "+
+				"supply it", want)
+		}
+		return a, nil
 	}
 
 	var active []jmsapi.AccountRef
 	for _, a := range accts {
-		if a.Active {
+		// Dynamic accounts (@INPUT/@USER/@ANON) are skipped: a token bound to
+		// one asks for a username at connect time, which this path has no
+		// way to answer.
+		if a.Active && !isDynamicAccount(a) {
 			active = append(active, a)
 		}
 	}
 	if len(active) == 0 {
-		return jmsapi.AccountRef{}, fmt.Errorf("%w: every account on it is disabled", ErrNoAccountOnAsset)
+		return jmsapi.AccountRef{}, fmt.Errorf("%w: every account on it is disabled or dynamic "+
+			"(@INPUT/@USER cannot be used without a username)", ErrNoAccountOnAsset)
 	}
 	sort.Slice(active, func(i, j int) bool { return active[i].Username < active[j].Username })
 	for _, a := range active {
@@ -194,13 +217,45 @@ func pickAccount(ctx context.Context, cfg Config, assetID, want string) (jmsapi.
 // username or by display name, case-insensitively. It answers only the
 // "is this the one" question — the picking among unnamed accounts stays
 // in pickAccount, the pre-flight check in the TUI path reuses just this.
-func findAccount(accts []jmsapi.AccountRef, want string) (jmsapi.AccountRef, bool) {
+func findAccount(accts []jmsapi.AccountRef, want string) (jmsapi.AccountRef, int) {
+	want = strings.TrimSpace(want)
+	// The ID (the account's alias; its UUID for a static account) is checked
+	// first: the raw connection-token API speaks UUIDs, and a caller that
+	// passes one is naming the account precisely. Then the username, and only
+	// then the display name -- a display name may coincide with another
+	// account's username, and taking the first row would then pick the wrong
+	// account. matches is the count at the winning level, so the caller can
+	// refuse an ambiguous name.
+	if a, n := matchAccountField(accts, want, func(a jmsapi.AccountRef) string { return a.ID }); n > 0 {
+		return a, n
+	}
+	if a, n := matchAccountField(accts, want, func(a jmsapi.AccountRef) string { return a.Username }); n > 0 {
+		return a, n
+	}
+	return matchAccountField(accts, want, func(a jmsapi.AccountRef) string { return a.Name })
+}
+
+func matchAccountField(accts []jmsapi.AccountRef, want string,
+	field func(jmsapi.AccountRef) string) (jmsapi.AccountRef, int) {
+	var hit jmsapi.AccountRef
+	n := 0
 	for _, a := range accts {
-		if strings.EqualFold(a.Username, want) || strings.EqualFold(a.Name, want) {
-			return a, true
+		if strings.EqualFold(strings.TrimSpace(field(a)), want) {
+			n++
+			if n == 1 {
+				hit = a
+			}
 		}
 	}
-	return jmsapi.AccountRef{}, false
+	return hit, n
+}
+
+// isDynamicAccount reports whether the account is one of JumpServer's dynamic
+// ones (@INPUT / @USER / @ANON). Their login name is decided when connecting,
+// and the connection-token path has no way to supply it, so a token bound to
+// one cannot be used.
+func isDynamicAccount(a jmsapi.AccountRef) bool {
+	return strings.HasPrefix(strings.TrimSpace(a.Username), "@")
 }
 
 // accountListError is the refusal when a named account is not on the

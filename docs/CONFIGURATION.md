@@ -312,7 +312,7 @@ chmod 600 ~/.config/jumpserver-mgmt/delegation.key
 
 令牌要带**资产 UUID** 和**账号 UUID**，不是名字。所以执行面要先调 API 把名字解析成 id：
 
-- `account` 必须是**账号 UUID**。填账号名或 alias 会被拒（`perm_account_invalid`）。
+- 直连令牌 API 时 `account` 必须是**账号 UUID**（普通账号的 alias 就是它的 id）；填账号名会被拒（`perm_account_invalid`）。**工具入参 `account` 收用户名/显示名**，执行面会在本地解析成 UUID。
 - 资产清单在执行面**缓存 5 分钟**：多机扫描每台机器都要解析一次资产，没有缓存就会
   「每台机器拉一次全量资产清单」，扫描时间全花在列清单上。
 
@@ -458,8 +458,10 @@ host 或 user 没配时它的严重度分三档 —— 令牌后端不需要它�
 `jmsx_bg_start` 把长任务**脱离会话**跑（`setsid`），退出码写在 `.rc` 标记文件里 ——
 **靠它区分「还在跑」和「跑完了」**，光看输出文件存在是判断不出来的。
 
-生命周期是**五态**（kael 词汇）：`jmsx_bg_check` 的 `state` 是
-`running` / `success` / `error` / `cancelled` / `timeout`。
+生命周期是**五态 + `missing`**（kael 词汇）：`jmsx_bg_check` 的 `state` 是
+`running` / `success` / `error` / `cancelled` / `timeout`，另有 `missing` ——
+那个路径上没有输出文件也没有任何标记（从未启动，或已被 cleanup 清掉），
+**不是 `running`，不要继续轮询**。
 要取消时 `jmsx_bg_cancel`（**无条件 `confirm=true`** —— 它杀的是机器上的活进程）
 按 `.pid` 标记 `kill -TERM` 整个进程组，5 秒内没退回报 `still_running`（不假设已死）；
 早已结束的任务不动它的 `.rc`（报 `already_finished`），老任务没有 `.pid` 标记

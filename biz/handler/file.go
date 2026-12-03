@@ -36,6 +36,7 @@ func registerPutFileTool(r *reg.Registry, cfg config.Config) {
 
 	type putArgs struct {
 		Asset      string `json:"asset" jsonschema:"asset name or address"`
+		Account    string `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
 		LocalPath  string `json:"local_path,omitempty" jsonschema:"file on this machine to upload; use instead of content when the file already exists locally"`
 		Content    string `json:"content,omitempty" jsonschema:"the file content to upload, given inline. Use this when the content is already in hand (a generated script, a config fragment) so no temp file is needed."`
 		ContentB64 string `json:"content_base64,omitempty" jsonschema:"same as content, but base64-encoded; use for binary payloads"`
@@ -77,7 +78,7 @@ func registerPutFileTool(r *reg.Registry, cfg config.Config) {
 		}
 		timeout := commandTimeout(args.Timeout, 60)
 
-		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, timeout+120*time.Second)
+		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, timeout+120*time.Second)
 		if err != nil {
 			return fail(err)
 		}
@@ -167,6 +168,7 @@ func registerPutDirTool(r *reg.Registry, cfg config.Config) {
 
 	type putDirArgs struct {
 		Asset      string `json:"asset" jsonschema:"asset name or address"`
+		Account    string `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
 		LocalPath  string `json:"local_path" jsonschema:"directory on this machine to upload"`
 		RemotePath string `json:"remote_path" jsonschema:"destination directory on the asset; created if missing"`
 		Timeout    int    `json:"timeout,omitempty" jsonschema:"seconds per internal step (default 300)"`
@@ -210,7 +212,7 @@ func registerPutDirTool(r *reg.Registry, cfg config.Config) {
 		}
 		timeout := commandTimeout(args.Timeout, 300)
 
-		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, timeout+120*time.Second)
+		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, timeout+120*time.Second)
 		if err != nil {
 			return fail(err)
 		}
@@ -259,12 +261,14 @@ func registerPutDirTool(r *reg.Registry, cfg config.Config) {
 func registerRelayDirTool(r *reg.Registry, cfg config.Config) {
 
 	type relayDirArgs struct {
-		Source          string `json:"source" jsonschema:"source asset name or address"`
-		SourcePath      string `json:"source_path" jsonschema:"directory on the source machine, e.g. /opt/app/config"`
-		Destination     string `json:"destination" jsonschema:"destination asset name or address"`
-		DestinationPath string `json:"destination_path" jsonschema:"directory to extract into on the destination machine; created if missing"`
-		Timeout         int    `json:"timeout,omitempty" jsonschema:"seconds per internal step (default 300)"`
-		Confirm         bool   `json:"confirm" jsonschema:"must be true; this writes files on the destination machine, overwriting same-name ones"`
+		Source             string `json:"source" jsonschema:"source asset name or address"`
+		SourcePath         string `json:"source_path" jsonschema:"directory on the source machine, e.g. /opt/app/config"`
+		Destination        string `json:"destination" jsonschema:"destination asset name or address"`
+		DestinationPath    string `json:"destination_path" jsonschema:"directory to extract into on the destination machine; created if missing"`
+		SourceAccount      string `json:"source_account,omitempty" jsonschema:"account to log in as on the source machine: username or display name. Omit to let the bastion choose"`
+		DestinationAccount string `json:"destination_account,omitempty" jsonschema:"account to log in as on the destination machine: username or display name. Omit to let the bastion choose"`
+		Timeout            int    `json:"timeout,omitempty" jsonschema:"seconds per internal step (default 300)"`
+		Confirm            bool   `json:"confirm" jsonschema:"must be true; this writes files on the destination machine, overwriting same-name ones"`
 	}
 
 	reg.Add(r, &mcp.Tool{
@@ -286,7 +290,7 @@ func registerRelayDirTool(r *reg.Registry, cfg config.Config) {
 		}
 		timeout := commandTimeout(args.Timeout, 300)
 
-		res, err := koko.RelayDir(ctx, cfg.Koko, args.Source, args.SourcePath, args.Destination, args.DestinationPath, timeout)
+		res, err := koko.RelayDir(ctx, cfg.Koko, args.Source, args.SourcePath, args.Destination, args.DestinationPath, args.SourceAccount, args.DestinationAccount, timeout)
 		if err != nil {
 			// The typed error, not its text: a half-extracted tree on the
 			// DESTINATION is exactly the case where the caller has to know
@@ -311,6 +315,7 @@ func registerGetDirTool(r *reg.Registry, cfg config.Config) {
 
 	type getDirArgs struct {
 		Asset      string `json:"asset" jsonschema:"asset name or address"`
+		Account    string `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
 		RemotePath string `json:"remote_path" jsonschema:"directory on the asset to download"`
 		LocalPath  string `json:"local_path" jsonschema:"destination directory on this machine; created if missing"`
 		Timeout    int    `json:"timeout,omitempty" jsonschema:"seconds per internal step (default 300); the stream deadline is scaled up from this by the remote tree's du -sk size"`
@@ -338,7 +343,7 @@ func registerGetDirTool(r *reg.Registry, cfg config.Config) {
 		}
 		timeout := commandTimeout(args.Timeout, 300)
 
-		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, timeout+120*time.Second)
+		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, timeout+120*time.Second)
 		if err != nil {
 			return fail(err)
 		}
@@ -376,6 +381,7 @@ func registerGetFileTool(r *reg.Registry, cfg config.Config) {
 
 	type getArgs struct {
 		Asset      string `json:"asset" jsonschema:"asset name or address"`
+		Account    string `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
 		RemotePath string `json:"remote_path" jsonschema:"file on the asset to read"`
 		LocalPath  string `json:"local_path,omitempty" jsonschema:"write the content to this local path"`
 		Offset     int64  `json:"offset,omitempty" jsonschema:"byte offset in the file to start reading from (default 0)"`
@@ -389,15 +395,15 @@ func registerGetFileTool(r *reg.Registry, cfg config.Config) {
 			"decoded for you). Pass offset and length to read only part of it: the window is applied on the remote side, " +
 			"so peeking at the head of a huge log costs only the bytes you asked for. " +
 			"A whole file is held in memory on this machine, so for a big one ask for a window rather than the lot. " +
-			"On the koko terminal path the answer is additionally bounded by the pane (a few dozen rows): larger files " +
-			"come back with truncated=true and the full size in available_bytes, so narrow the range server-side with " +
-			"head/sed/tail rather than assuming you saw everything.",
+			"truncated=true means the answer covers only part of the file (a window you asked for, or a pane-bounded " +
+			"read): available_bytes is the full size. checksum_match is answered only for a whole-file read — a window " +
+			"has no comparable whole-file checksum.",
 		OutputSchema: render.Schema[jmsexec.GetFileResult]()}, func(ctx context.Context, _ *mcp.CallToolRequest, args getArgs) (*mcp.CallToolResult, any, error) {
 		if strings.TrimSpace(args.RemotePath) == "" {
 			return render.Failf("remote_path is required")
 		}
 		timeout := commandTimeout(args.Timeout, 60)
-		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, timeout+120*time.Second)
+		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, timeout+120*time.Second)
 		if err != nil {
 			return fail(err)
 		}
@@ -408,40 +414,34 @@ func registerGetFileTool(r *reg.Registry, cfg config.Config) {
 			return fail(err)
 		}
 		out := &jmsexec.GetFileResult{
-			Asset:              jms.Opt(res.Asset),
-			Remote:             jms.Opt(res.RemotePath),
-			Local:              jms.Opt(res.LocalPath),
-			BytesReturned:      jms.OptInt64(int64(res.Bytes)),
-			AvailableBytes:     jms.OptInt64(res.Available),
-			Offset:             jms.OptInt64(res.Offset),
-			Length:             jms.OptInt64(res.Length),
-			Truncated:          jms.OptBool(res.Truncated),
-			Seconds:            jms.OptFloat64(res.Seconds),
-			LocalSha256Prefix:  jms.Opt(res.LocalSHA256),
-			RemoteSha256Prefix: jms.Opt(res.RemoteSHA256),
-			ChecksumMatch:      jms.OptBool(res.ChecksumMatch),
+			Asset:             jms.Opt(res.Asset),
+			Remote:            jms.Opt(res.RemotePath),
+			Local:             jms.Opt(res.LocalPath),
+			BytesReturned:     jms.OptInt64(int64(res.Bytes)),
+			AvailableBytes:    jms.OptInt64(res.Available),
+			Offset:            jms.OptInt64(res.Offset),
+			Length:            jms.OptInt64(res.Length),
+			Truncated:         jms.OptBool(res.Truncated),
+			Seconds:           jms.OptFloat64(res.Seconds),
+			LocalSha256Prefix: jms.Opt(res.LocalSHA256),
 		}
 		if res.LocalPath == "" {
 			out.Content = jms.Opt(res.Content)
 		}
-		// The two hashes are only comparable for a whole-file read: a window
-		// covers part of the file, so they are expected to differ there.
-		fullRead := args.Offset == 0 && (args.Length == 0 || args.Length == res.Available)
+		// The whole-file checksum exists only for a WHOLE-file read: a window
+		// covers part of the file, so its bytes can never equal the file's
+		// hash. Emitting checksum_match=false for a window read as corruption;
+		// leave both comparison fields out instead. Whole is decided on the
+		// bytes actually read, so a length larger than the file still counts.
+		fullRead := res.Whole
+		if fullRead {
+			out.RemoteSha256Prefix = jms.Opt(res.RemoteSHA256)
+			out.ChecksumMatch = jms.OptBool(res.ChecksumMatch)
+		}
 		// There is one warning field, and two different things can be wrong
 		// with the same download — so both are said, rather than the second
 		// quietly replacing the first.
-		var warnings []string
-		if fullRead && !res.ChecksumMatch {
-			warnings = append(warnings, "the checksum of the bytes that arrived does not match the file on the host, "+
-				"so the copy is not intact. Re-download, and do not use this copy")
-		}
-		if res.Truncated {
-			warnings = append(warnings, fmt.Sprintf(
-				"file is %d bytes but only %d could be read back; narrow it server-side "+
-					"(head -c, tail -c, sed -n) and fetch the ranges you need",
-				res.Available, res.Bytes))
-		}
-		if len(warnings) > 0 {
+		if warnings := getFileWarnings(res, fullRead); len(warnings) > 0 {
 			out.Warning = jms.Opt(strings.Join(warnings, "; "))
 		}
 		return render.Text(out)
@@ -449,15 +449,40 @@ func registerGetFileTool(r *reg.Registry, cfg config.Config) {
 
 }
 
+// getFileWarnings reports what is wrong with a download. A windowed read is
+// not a truncated download: truncated=true there only says "this is part of
+// the file", and its checksum is not comparable with the whole file's. Only
+// a WHOLE-file request that came back short, or failed its checksum, deserves
+// a warning.
+func getFileWarnings(res *koko.GetResult, fullRead bool) []string {
+	if !fullRead {
+		return nil
+	}
+	var warnings []string
+	if !res.ChecksumMatch {
+		warnings = append(warnings, "the checksum of the bytes that arrived does not match the file on the host, "+
+			"so the copy is not intact. Re-download, and do not use this copy")
+	}
+	if res.Truncated {
+		warnings = append(warnings, fmt.Sprintf(
+			"file is %d bytes but only %d could be read back; narrow it server-side "+
+				"(head -c, tail -c, sed -n) and fetch the ranges you need",
+			res.Available, res.Bytes))
+	}
+	return warnings
+}
+
 func registerRelayTool(r *reg.Registry, cfg config.Config) {
 
 	type relayArgs struct {
-		Source          string `json:"source" jsonschema:"source asset name or address, e.g. node-071 or 192.0.2.71"`
-		SourcePath      string `json:"source_path" jsonschema:"path of the file on the source machine, e.g. /opt/app/config.yml"`
-		Destination     string `json:"destination" jsonschema:"destination asset name or address"`
-		DestinationPath string `json:"destination_path" jsonschema:"path to write the file to on the destination machine"`
-		Timeout         int    `json:"timeout,omitempty" jsonschema:"seconds to wait (default 120)"`
-		Confirm         bool   `json:"confirm" jsonschema:"must be true: this writes a file on the destination machine"`
+		Source             string `json:"source" jsonschema:"source asset name or address, e.g. node-071 or 192.0.2.71"`
+		SourcePath         string `json:"source_path" jsonschema:"path of the file on the source machine, e.g. /opt/app/config.yml"`
+		Destination        string `json:"destination" jsonschema:"destination asset name or address"`
+		DestinationPath    string `json:"destination_path" jsonschema:"path to write the file to on the destination machine"`
+		SourceAccount      string `json:"source_account,omitempty" jsonschema:"account to log in as on the source machine: username or display name. Omit to let the bastion choose"`
+		DestinationAccount string `json:"destination_account,omitempty" jsonschema:"account to log in as on the destination machine: username or display name. Omit to let the bastion choose"`
+		Timeout            int    `json:"timeout,omitempty" jsonschema:"seconds to wait (default 120)"`
+		Confirm            bool   `json:"confirm" jsonschema:"must be true: this writes a file on the destination machine"`
 	}
 
 	reg.Add(r, &mcp.Tool{
@@ -476,7 +501,7 @@ func registerRelayTool(r *reg.Registry, cfg config.Config) {
 		}
 		timeout := commandTimeout(args.Timeout, 120)
 		res, err := koko.Relay(ctx, cfg.Koko, args.Source, args.SourcePath,
-			args.Destination, args.DestinationPath, timeout)
+			args.Destination, args.DestinationPath, args.SourceAccount, args.DestinationAccount, timeout)
 		if err != nil {
 			return fail(err)
 		}

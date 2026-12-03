@@ -118,7 +118,7 @@ func commandTimeout(want, def int) time.Duration {
 // The floor and the ceiling are bounds, not predictions. The estimate is the
 // number to plan against, and it is only as good as the walk and command
 // costs behind it -- which is why the answer says where they came from.
-func planSweep(ctx context.Context, cfg config.Config, assets []string, commandsPerHost, concurrency, timeout int) *jmsexec.SweepPlan {
+func planSweep(ctx context.Context, cfg config.Config, assets []string, account string, commandsPerHost, concurrency, timeout int) *jmsexec.SweepPlan {
 	hosts := len(assets)
 	eff := effectiveConcurrency(concurrency, hosts)
 	to := effectiveTimeout(timeout)
@@ -137,7 +137,7 @@ func planSweep(ctx context.Context, cfg config.Config, assets []string, commands
 	pooled := make([]bool, hosts)
 	pooledCount := 0
 	for i, a := range assets {
-		if cfg.Koko.Pool != nil && cfg.Koko.Pool.Holds(ctx, cfg.Koko, a, "") {
+		if cfg.Koko.Pool != nil && cfg.Koko.Pool.Holds(ctx, cfg.Koko, a, account) {
 			pooled[i] = true
 			pooledCount++
 		}

@@ -86,6 +86,87 @@ func connectedAsset(screen string) string {
 	return ""
 }
 
+// connectPrefixedRe matches the connection banner's account part:
+// "开始连接到 <name>(<username>)@<address>" (new UI) or
+// "正在连接 <name>(<username>)@<address>" (old UI). The name may contain
+// spaces; the last "(" before ")@" is what separates it from the username.
+var connectPrefixedRe = regexp.MustCompile(`(?:正在连接|开始连接到)\s*(.+)\(([^()]*)\)@`)
+
+// connectBareRe is the fallback when a capture has the "<name>(<username>)@"
+// part without the preface.
+var connectBareRe = regexp.MustCompile(`([^\s()│┃║]+)\(([^()]*)\)@`)
+
+// isTableRow reports whether the line is one of koko's table rows: a leading
+// row number followed by the '|' separator. Unlike "the line contains |",
+// this leaves a banner glued after a row visible to the banner parser.
+func isTableRow(line string) bool {
+	t := strings.TrimSpace(line)
+	if t == "" || t[0] < '0' || t[0] > '9' {
+		return false
+	}
+	return strings.Contains(t, "|")
+}
+
+// connectedAccount pulls the display name and the login name out of the
+// connection banner. Table rows (the asset/account tables are '|' separated)
+// are skipped: a COMMENT containing a banner-like string must not be taken
+// for the connection. The last matching line wins — one session has one
+// connection, painted last.
+func connectedAccount(screen string) (name, username string) {
+	var fallbackName, fallbackUser string
+	for _, line := range strings.Split(screen, "\n") {
+		if isTableRow(line) && !strings.Contains(line, "正在连接") &&
+			!strings.Contains(line, "开始连接到") {
+			continue
+		}
+		if m := connectPrefixedRe.FindStringSubmatch(line); m != nil {
+			name, username = strings.TrimSpace(m[1]), m[2]
+			continue
+		}
+		if m := connectBareRe.FindStringSubmatch(line); m != nil {
+			fallbackName, fallbackUser = m[1], m[2]
+		}
+	}
+	if username != "" {
+		return name, username
+	}
+	if fallbackUser != "" {
+		return fallbackName, fallbackUser
+	}
+	// The old banner also carries "ssh://<username>@<asset>" before the
+	// "正在连接" part; it names the login user even when the connecting part
+	// has scrolled away.
+	if i := strings.LastIndex(screen, "ssh://"); i >= 0 {
+		rest := screen[i+len("ssh://"):]
+		if j := strings.IndexAny(rest, " \t│┃║"); j >= 0 {
+			rest = rest[:j]
+		}
+		if k := strings.Index(rest, "@"); k >= 0 {
+			rest = rest[:k]
+		}
+		return "", rest
+	}
+	return "", ""
+}
+
+// shellPromptInTail reports whether a shell prompt is in the last few lines,
+// ignoring table rows. koko's asset and account tables are '|' separated and
+// share the frame with the connect banner in the new UI, so a COMMENT that
+// looks like a prompt must not read as "the shell is up".
+func shellPromptInTail(screen string) bool {
+	// No fixed window: the callers pass only the bytes captured after the
+	// asset/account was chosen, so every line here is in scope.
+	for _, line := range strings.Split(screen, "\n") {
+		if isTableRow(line) {
+			continue
+		}
+		if promptRe.MatchString(line) {
+			return true
+		}
+	}
+	return false
+}
+
 // selectAsset walks the TUI: open the search box, type the asset, confirm, and
 // land on a shell prompt.
 //

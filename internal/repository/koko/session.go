@@ -47,9 +47,11 @@ type Session struct {
 // OpenSession opens a session on an asset and parks it ready for commands.
 //
 // The backend is chosen by Open: the connection token when the bastion offers
-// one, the koko TUI otherwise.
-func OpenSession(ctx context.Context, cfg Config, asset string, timeout time.Duration) (*Session, error) {
-	b, err := Open(ctx, cfg, asset, "", timeout)
+// one, the koko TUI otherwise. account names the login account (username or
+// display name; the token path also accepts the UUID); empty means "let the
+// backend choose under its stated policy".
+func OpenSession(ctx context.Context, cfg Config, asset, account string, timeout time.Duration) (*Session, error) {
+	b, err := Open(ctx, cfg, asset, account, timeout)
 	if err != nil {
 		return nil, err
 	}

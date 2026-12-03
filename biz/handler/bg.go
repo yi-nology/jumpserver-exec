@@ -30,6 +30,7 @@ func registerBgStartTool(r *reg.Registry, cfg config.Config, mem approvalMemory)
 
 	type bgStartArgs struct {
 		Asset   string `json:"asset" jsonschema:"asset name or address"`
+		Account string `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
 		Command string `json:"command" jsonschema:"the long-running command to start"`
 		Path    string `json:"path,omitempty" jsonschema:"where to write the output on the asset; defaults to a file under /tmp"`
 		Confirm bool   `json:"confirm,omitempty" jsonschema:"must be true when the command is classified DANGEROUS (rm -rf, reboot, mkfs, privilege changes). A harmless command does not need it"`
@@ -50,7 +51,7 @@ func registerBgStartTool(r *reg.Registry, cfg config.Config, mem approvalMemory)
 			Asset:   jms.Opt(args.Asset),
 			Command: jms.Opt(args.Command),
 		}
-		riskClass, would, blocked, approvalNote := rehearsalM(mem, args.Asset, args.Command, cmdClass, args.Confirm, false)
+		riskClass, would, blocked, approvalNote := rehearsalM(mem, args.Asset, args.Account, args.Command, cmdClass, args.Confirm, false)
 		if !would {
 			render.FillRefusal(res, riskClass, blocked)
 			return render.Text(res)
@@ -59,7 +60,7 @@ func registerBgStartTool(r *reg.Registry, cfg config.Config, mem approvalMemory)
 		if path == "" {
 			path = defaultBgOutputPath()
 		}
-		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, 120*time.Second)
+		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, 120*time.Second)
 		if err != nil {
 			return fail(err)
 		}
@@ -192,7 +193,12 @@ func bgStartCommand(path, command string) string {
 //
 // The states are judged in priority order (kael five-state):
 //
-//   - .cancelled FIRST: a cancel that landed beats the exit-code file — the
+//   - MISSING FIRST: no output file and no marker at all means there is no
+//     job at that path — never started there, or an earlier cleanup removed
+//     its files. This used to fall through to RUNNING, so a caller polled a
+//     job that did not exist forever. (The stale .pid/.started markers are
+//     NOT evidence: cleanup leaves them behind.)
+//   - .cancelled next: a cancel that landed beats the exit-code file — the
 //     job did not "succeed", it was killed (rc=143 was recorded into .rc, so
 //     without this branch a cancelled job would masquerade as error).
 //   - .rc: finished; the PARSER maps the recorded code to success/error.
@@ -219,16 +225,18 @@ func bgCheckCommand(path string, cleanup bool, ttl time.Duration) string {
 	}
 	if cleanup {
 		return fmt.Sprintf("sz=$(wc -c < %s 2>/dev/null); "+
-			"if [ -f %s ]; then echo CANCELLED at=$(cat %s); "+
+			"if [ ! -f %s ] && [ ! -f %s ] && [ ! -f %s ]; then echo MISSING; "+
+			"elif [ -f %s ]; then echo CANCELLED at=$(cat %s); "+
 			"elif [ -f %s ]; then echo FINISHED rc=$(cat %s); rm -f %s %s; echo %s; "+
 			"%selse echo RUNNING; fi; echo SIZE=$sz",
-			qp, qcancelled, qcancelled, qrc, qrc, qp, qrc, bgCleanedMark, timeoutClause)
+			qp, qp, qrc, qcancelled, qcancelled, qcancelled, qrc, qrc, qp, qrc, bgCleanedMark, timeoutClause)
 	}
 	return fmt.Sprintf(
-		"if [ -f %s ]; then echo CANCELLED at=$(cat %s); "+
+		"if [ ! -f %s ] && [ ! -f %s ] && [ ! -f %s ]; then echo MISSING; "+
+			"elif [ -f %s ]; then echo CANCELLED at=$(cat %s); "+
 			"elif [ -f %s ]; then echo FINISHED rc=$(cat %s); "+
-			"%selse echo RUNNING; fi; wc -c < %s 2>/dev/null",
-		qcancelled, qcancelled, qrc, qrc, timeoutClause, qp)
+			"%selse echo RUNNING; fi; wc -c < %s 2>/dev/null || true",
+		qp, qrc, qcancelled, qcancelled, qcancelled, qrc, qrc, timeoutClause, qp)
 }
 
 // bgCleanedMark marks, in the check's output, that the cleanup actually ran.
@@ -242,7 +250,8 @@ const bgCleanedMark = "JMSX_BG_CLEANED"
 // so a marker rename fails a test instead of silently unmooring the parser.
 //
 // The five-state vocabulary (kael): FINISHED maps to success/error by the
-// recorded exit code; CANCELLED/TIMEOUT/RUNNING are their own states.
+// recorded exit code; CANCELLED/TIMEOUT/RUNNING are their own states. MISSING
+// is outside the lifecycle: it says there is no job at that path at all.
 // The loop is LAST-MATCH-WINS per line: if a malformed answer carried both
 // CANCELLED and FINISHED, whichever appears LATER in the output decides —
 // the builder orders its branches so both should never appear, and this
@@ -263,6 +272,8 @@ func parseBgCheckOutput(out string) (state, exitCode string, cleaned bool) {
 			} else {
 				state = "error"
 			}
+		case line == "MISSING":
+			state = "missing"
 		case line == "TIMEOUT":
 			state = "timeout"
 		case line == bgCleanedMark:
@@ -276,6 +287,7 @@ func registerBgCheckTool(r *reg.Registry, cfg config.Config) {
 
 	type bgCheckArgs struct {
 		Asset   string `json:"asset" jsonschema:"asset name or address"`
+		Account string `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
 		Path    string `json:"path" jsonschema:"the output path returned by jmsx_bg_start"`
 		Cleanup bool   `json:"cleanup,omitempty" jsonschema:"after a finished check (success/error state), also remove the output file and exit marker from the asset (they can reach GBs for a verbose task). Needs confirm=true (it deletes files on the machine). Refused while the task is still running: the files are its live output"`
 		Confirm bool   `json:"confirm,omitempty" jsonschema:"must be true when cleanup is true (cleanup deletes files on the machine). A plain status check does not need it"`
@@ -284,8 +296,9 @@ func registerBgCheckTool(r *reg.Registry, cfg config.Config) {
 	reg.Add(r, &mcp.Tool{
 		Name: "jmsx_bg_check",
 		Description: "Check whether a background command started with jmsx_bg_start is still running, and whether " +
-			"it has finished. The state is one of running / success / error / cancelled / timeout (the timeout state " +
-			"appears only when JMS_BG_TTL is set and the job outlives it). Read the output itself with jmsx_get_file. " +
+			"it has finished. The state is one of running / success / error / cancelled / timeout / missing " +
+			"(timeout appears only when JMS_BG_TTL is set and the job outlives it; missing means there is no job at " +
+			"that path — never started there, or an earlier cleanup removed its files). Read the output itself with jmsx_get_file. " +
 			"The output and the exit-marker files stay " +
 			"on the asset after the task finishes (they are not removed automatically): pass cleanup=true to have " +
 			"this check remove them once it reports a finished state — a finished check without cleanup answers with a note " +
@@ -308,7 +321,7 @@ func registerBgCheckTool(r *reg.Registry, cfg config.Config) {
 				"set confirm=true to remove the finished job's output and exit marker (cleanup=true writes on the machine)")
 			return render.Text(res)
 		}
-		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, 120*time.Second)
+		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, 120*time.Second)
 		if err != nil {
 			return fail(err)
 		}
@@ -348,6 +361,10 @@ func registerBgCheckTool(r *reg.Registry, cfg config.Config) {
 				"the output (%s) and the exit marker are still on the asset at %s and %s — "+
 					"poll again with cleanup=true to remove them once you have read the output",
 				bgBytesHint(out), args.Path, args.Path+".rc"))
+		} else if state == "missing" {
+			res.Next = jms.Opt("nothing to poll: start the job with jmsx_bg_start")
+			res.Note = jms.Opt("no background job at this path: the output file and the exit marker do not exist " +
+				"(never started there, or an earlier cleanup removed them)")
 		} else {
 			if args.Cleanup {
 				res.Note = jms.Opt("not cleaned: the task is still running and the files are its live output")
@@ -462,6 +479,7 @@ func registerBgCancelTool(r *reg.Registry, cfg config.Config) {
 
 	type bgCancelArgs struct {
 		Asset   string `json:"asset" jsonschema:"asset name or address"`
+		Account string `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
 		Path    string `json:"path" jsonschema:"the output path returned by jmsx_bg_start"`
 		Confirm bool   `json:"confirm" jsonschema:"must be true — this kills the background job's whole process group on the machine"`
 	}
@@ -490,7 +508,7 @@ func registerBgCancelTool(r *reg.Registry, cfg config.Config) {
 				"set confirm=true to kill the background job on the machine")
 			return render.Text(res)
 		}
-		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, 120*time.Second)
+		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, 120*time.Second)
 		if err != nil {
 			return fail(err)
 		}

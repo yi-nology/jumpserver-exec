@@ -60,13 +60,12 @@ func (f *fakeBackend) Close()       { f.closed = true }
 // Three things have to be true of the answer:
 //
 //   - it reports what ACTUALLY ran (the path, the output, the exit code);
-//   - it does NOT report the token path's account for a command the token
-//     path did not run — the terminal path does not choose an account, so
-//     the honest answer is "unknown";
+//   - it reports the account the terminal path actually used, not the token
+//     path's — the two paths can select different logins;
 //   - it says WHY the fast path stopped working, so the operator has
 //     something to act on.
 func TestDegradeReportsWhatActuallyRan(t *testing.T) {
-	fake := &fakeBackend{out: "node", code: 0, identity: "ai"}
+	fake := &fakeBackend{out: "node", code: 0, account: "tuiuser", identity: "ai"}
 	tb := &tokenBackend{
 		asset:    "node-071",
 		account:  "opsuser",
@@ -97,11 +96,10 @@ func TestDegradeReportsWhatActuallyRan(t *testing.T) {
 	if tb.FallbackReason() == "" {
 		t.Error("the answer does not say why the fast path stopped working")
 	}
-	// The account is UNKNOWN: the terminal path lets koko pick it, so the
-	// token path's account must not be reported for a command it did not
-	// run.
-	if tb.Account() != "" {
-		t.Errorf("the answer reports the account %q; the terminal path does not choose one", tb.Account())
+	// The account is the one the terminal path used, not the token path's:
+	// the two can be different logins.
+	if got := tb.Account(); got != "tuiuser" {
+		t.Errorf("the answer reports the account %q, want the terminal path's tuiuser", got)
 	}
 	// The identity is known: it is who the bastion authorised the session
 	// as on the path that actually ran.

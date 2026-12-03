@@ -187,33 +187,33 @@ func TestRehearsalM(t *testing.T) {
 	dangerous := risk.Classify("rm -rf /tmp/x")
 	ro := risk.Classify("ls /tmp")
 	// 只读命令从不确认、不记笔记
-	if rc, would, blocked, note := rehearsalM(mem, "a", "ls /tmp", ro, false, false); !would || blocked != "" || note != "" {
+	if rc, would, blocked, note := rehearsalM(mem, "a", "", "ls /tmp", ro, false, false); !would || blocked != "" || note != "" {
 		t.Fatalf("readonly: would=%v blocked=%q note=%q", would, blocked, note)
 	} else if rc != ro.String() {
 		t.Fatalf("readonly: riskClass = %q, want %q", rc, ro.String())
 	}
 	// 危险无 confirm 无记忆 ⇒ 拦
-	if _, would, blocked, _ := rehearsalM(nil, "a", "rm -rf /tmp/x", dangerous, false, false); would || blocked == "" {
+	if _, would, blocked, _ := rehearsalM(nil, "a", "", "rm -rf /tmp/x", dangerous, false, false); would || blocked == "" {
 		t.Fatal("dangerous without confirm must be blocked when no memory")
 	}
 	// confirm=true ⇒ 放行 + 记笔记 + 授予
-	_, would, _, note := rehearsalM(mem, "a", "rm -rf /tmp/x", dangerous, true, false)
+	_, would, _, note := rehearsalM(mem, "a", "", "rm -rf /tmp/x", dangerous, true, false)
 	if !would || !strings.Contains(note, "remembered") {
 		t.Fatalf("grant note missing: would=%v note=%q", would, note)
 	}
 	// 同命令同资产无 confirm ⇒ 记忆放行 + 笔记写明来源
-	_, would, blocked, note := rehearsalM(mem, "a", "rm -rf /tmp/x", dangerous, false, false)
+	_, would, blocked, note := rehearsalM(mem, "a", "", "rm -rf /tmp/x", dangerous, false, false)
 	if !would || blocked != "" || !strings.Contains(note, "remembered approval") {
 		t.Fatalf("memory hit failed: would=%v blocked=%q note=%q", would, blocked, note)
 	}
 	// 别的资产不命中
-	if _, would, _, _ := rehearsalM(mem, "b", "rm -rf /tmp/x", dangerous, false, false); would {
+	if _, would, _, _ := rehearsalM(mem, "b", "", "rm -rf /tmp/x", dangerous, false, false); would {
 		t.Fatal("memory leaked across assets")
 	}
 	// 记忆关闭（TTL=0）⇒ 就算先前授予过也不放行
 	off := policy.NewMemory(0)
-	off.Grant("a", "rm -rf /tmp/x")
-	if _, would, blocked, _ := rehearsalM(off, "a", "rm -rf /tmp/x", dangerous, false, false); would || blocked == "" {
+	off.Grant("a", "", "rm -rf /tmp/x")
+	if _, would, blocked, _ := rehearsalM(off, "a", "", "rm -rf /tmp/x", dangerous, false, false); would || blocked == "" {
 		t.Fatal("a disabled memory must not satisfy the gate")
 	}
 }
@@ -225,7 +225,7 @@ func TestRehearsalMDryRunGrantsNothing(t *testing.T) {
 	mem := policy.NewMemory(10 * time.Minute)
 	dangerous := risk.Classify("rm -rf /tmp/x")
 	// dry-run + confirm: would run, and the note says nothing was granted
-	_, would, blocked, note := rehearsalM(mem, "a", "rm -rf /tmp/x", dangerous, true, true)
+	_, would, blocked, note := rehearsalM(mem, "a", "", "rm -rf /tmp/x", dangerous, true, true)
 	if !would || blocked != "" {
 		t.Fatalf("dry-run confirm: would=%v blocked=%q", would, blocked)
 	}
@@ -234,17 +234,17 @@ func TestRehearsalMDryRunGrantsNothing(t *testing.T) {
 	}
 	// the follow-up real call WITHOUT confirm must be refused: the dry run
 	// granted nothing
-	_, would, blocked, _ = rehearsalM(mem, "a", "rm -rf /tmp/x", dangerous, false, false)
+	_, would, blocked, _ = rehearsalM(mem, "a", "", "rm -rf /tmp/x", dangerous, false, false)
 	if would || blocked == "" {
 		t.Fatal("the dry run granted the approval: the real call without confirm was let through")
 	}
 	// control: the real call WITH confirm grants, and the next real call
 	// without confirm is satisfied by the memory
-	_, would, _, _ = rehearsalM(mem, "a", "rm -rf /tmp/x", dangerous, true, false)
+	_, would, _, _ = rehearsalM(mem, "a", "", "rm -rf /tmp/x", dangerous, true, false)
 	if !would {
 		t.Fatal("real confirm was not let through")
 	}
-	_, would, blocked, note = rehearsalM(mem, "a", "rm -rf /tmp/x", dangerous, false, false)
+	_, would, blocked, note = rehearsalM(mem, "a", "", "rm -rf /tmp/x", dangerous, false, false)
 	if !would || blocked != "" || !strings.Contains(note, "remembered approval") {
 		t.Fatalf("real grant not remembered: would=%v blocked=%q note=%q", would, blocked, note)
 	}
@@ -253,7 +253,7 @@ func TestRehearsalMDryRunGrantsNothing(t *testing.T) {
 // The contract carries the dry-run fields, so the shape of the answer is
 // owned by the IDL rather than assembled per call.
 func TestCommandResultCarriesTheDryRunFields(t *testing.T) {
-	res := dryRunCommand(nil, "10.0.0.1", "uptime", jms.CommandClass_READ, false)
+	res := dryRunCommand(nil, "10.0.0.1", "", "uptime", jms.CommandClass_READ, false)
 	if res.GetDryRun() != true {
 		t.Error("dry_run is not set")
 	}

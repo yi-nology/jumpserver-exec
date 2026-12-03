@@ -23,10 +23,11 @@ import (
 // files in the FINISHED branch, after the exit code has been read.
 func TestBgCheckCommandChecksTheMarkerOnce(t *testing.T) {
 	cmd := bgCheckCommand("/tmp/jmsx-bg-1.log", false, 0)
-	// The suffix appears exactly TWICE (the -f test and the cat): once more
-	// would mean it was appended both inside the Quote and outside it.
-	if strings.Count(cmd, ".rc") != 2 {
-		t.Errorf("the .rc suffix appears %d times, want 2 (-f test + cat): %s",
+	// Three .rc occurrences: the MISSING existence test, the -f test and the
+	// cat. One more would mean the suffix was appended both inside the Quote
+	// and outside it.
+	if strings.Count(cmd, ".rc") != 3 {
+		t.Errorf("the .rc suffix appears %d times, want 3 (missing test + -f + cat): %s",
 			strings.Count(cmd, ".rc"), cmd)
 	}
 	if strings.Contains(cmd, ".rc'.rc") || strings.Contains(cmd, ".rc.rc") {
@@ -63,9 +64,10 @@ func TestBgCheckCommandCleanupRemovesOnlyWhenFinished(t *testing.T) {
 	if !strings.Contains(cmd, "JMSX_BG_CLEANED") {
 		t.Errorf("the removal is not marked: %s", cmd)
 	}
-	// Three suffix occurrences here: the -f test, the cat, and the rm.
-	if strings.Count(cmd, ".rc") != 3 {
-		t.Errorf("the .rc suffix appears %d times, want 3 (-f + cat + rm): %s",
+	// Four suffix occurrences here: the MISSING existence test, the -f test,
+	// the cat and the rm.
+	if strings.Count(cmd, ".rc") != 4 {
+		t.Errorf("the .rc suffix appears %d times, want 4 (missing test + -f + cat + rm): %s",
 			strings.Count(cmd, ".rc"), cmd)
 	}
 	if strings.Contains(cmd, ".rc.rc") || strings.Contains(cmd, ".rc'.rc") {
@@ -90,6 +92,7 @@ func TestParseBgCheckOutput(t *testing.T) {
 		{"finished and cleaned", "FINISHED rc=1\nJMSX_BG_CLEANED\nSIZE=0\n", "error", "1", true},
 		{"cancelled", "CANCELLED at=1731840000\n1234\n", "cancelled", "", false},
 		{"timed out", "TIMEOUT\n1234\n", "timeout", "", false},
+		{"no job at that path", "MISSING\n", "missing", "", false},
 		{"running with cleanup asked", "RUNNING\nSIZE=512\n", "running", "", false},
 	}
 	for _, tc := range cases {
@@ -220,6 +223,63 @@ func TestBgCancelCommandRechecksRcBeforeWriting143(t *testing.T) {
 	seg := line[recheck:write143]
 	if !strings.Contains(seg, "ALREADY") {
 		t.Fatalf("the re-check branch does not report ALREADY: %s", seg)
+	}
+}
+
+// A path with no output file and no marker is NOT a running job: it was never
+// started there, or its files were removed by an earlier cleanup. Reporting
+// RUNNING made the caller poll a job that does not exist forever.
+func TestBgCheckCommandReportsMissingMarkers(t *testing.T) {
+	for _, cleanup := range []bool{false, true} {
+		line := bgCheckCommand("/tmp/x.log", cleanup, 0)
+		miss := strings.Index(line, "MISSING")
+		run := strings.Index(line, "echo RUNNING")
+		if miss < 0 || run < 0 || miss > run {
+			t.Fatalf("cleanup=%v: MISSING must be judged before RUNNING: %s", cleanup, line)
+		}
+		// The existence test covers all three markers: output, exit code and
+		// cancellation. A stale .pid/.started must NOT keep it alive (cleanup
+		// leaves those two behind, and that was the ghost-running shape).
+		for _, want := range []string{"[ ! -f ", ".rc", ".cancelled"} {
+			if !strings.Contains(line[:miss], want) {
+				t.Fatalf("cleanup=%v: MISSING branch does not test %q: %s", cleanup, want, line[:miss])
+			}
+		}
+	}
+}
+
+// The builder's MISSING branch, executed in a real sh: no files → MISSING,
+// an output file → RUNNING, an exit marker → FINISHED.
+func TestBgCheckCommandFunctionalShell(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a POSIX sh")
+	}
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh on PATH")
+	}
+	run := func(script string) string {
+		out, err := exec.Command(sh, "-c", script).CombinedOutput()
+		if err != nil {
+			t.Fatalf("check script failed: %v\n%s", err, out)
+		}
+		return string(out)
+	}
+	job := filepath.Join(t.TempDir(), "job.log")
+	if out := run(bgCheckCommand(job, false, 0)); !strings.Contains(out, "MISSING") {
+		t.Fatalf("no files: got %q, want MISSING", out)
+	}
+	if err := os.WriteFile(job, []byte("live output\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out := run(bgCheckCommand(job, false, 0)); !strings.Contains(out, "RUNNING") {
+		t.Fatalf("output present: got %q, want RUNNING", out)
+	}
+	if err := os.WriteFile(job+".rc", []byte("0"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out := run(bgCheckCommand(job, false, 0)); !strings.Contains(out, "FINISHED rc=0") {
+		t.Fatalf("exit marker present: got %q, want FINISHED rc=0", out)
 	}
 }
 

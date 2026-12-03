@@ -120,6 +120,7 @@ func registerCollectTool(r *reg.Registry, cfg config.Config, mem approvalMemory)
 
 	type collectArgs struct {
 		Asset   string         `json:"asset" jsonschema:"asset name or address"`
+		Account string         `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
 		Checks  []collectCheck `json:"checks" jsonschema:"the facts to collect, each with a name you will recognise later"`
 		Timeout int            `json:"timeout,omitempty" jsonschema:"seconds per command (default 60)"`
 		DryRun  bool           `json:"dry_run,omitempty" jsonschema:"classify the commands and report whether they would run, WITHOUT running them (no session, no side effect)"`
@@ -147,7 +148,7 @@ func registerCollectTool(r *reg.Registry, cfg config.Config, mem approvalMemory)
 		}
 		// The check list is the memory key: a remembered approval covers
 		// exactly these commands on this asset, in this order.
-		riskClass, would, blocked, note := rehearsalM(mem, args.Asset, strings.Join(checkCommands(args.Checks), "\n"), class, args.Confirm, args.DryRun)
+		riskClass, would, blocked, note := rehearsalM(mem, args.Asset, args.Account, strings.Join(checkCommands(args.Checks), "\n"), class, args.Confirm, args.DryRun)
 		if args.DryRun {
 			if note == "" {
 				note = render.RehearsalNote
@@ -160,7 +161,7 @@ func registerCollectTool(r *reg.Registry, cfg config.Config, mem approvalMemory)
 			return render.Text(res)
 		}
 		timeout := commandTimeout(args.Timeout, 60)
-		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, timeout+120*time.Second)
+		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, timeout+120*time.Second)
 		if err != nil {
 			return fail(err)
 		}
@@ -191,6 +192,7 @@ func registerCollectMultiTool(r *reg.Registry, cfg config.Config, mem approvalMe
 
 	type collectMultiArgs struct {
 		Assets      []string       `json:"assets" jsonschema:"asset names or addresses to sweep"`
+		Account     string         `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
 		Checks      []collectCheck `json:"checks" jsonschema:"the same facts to collect on every asset"`
 		Timeout     int            `json:"timeout,omitempty" jsonschema:"seconds per command (default 60)"`
 		Concurrency int            `json:"concurrency,omitempty" jsonschema:"how many hosts to sweep at once (default 4, max 8)"`
@@ -225,18 +227,18 @@ func registerCollectMultiTool(r *reg.Registry, cfg config.Config, mem approvalMe
 		// The sweep is judged at the call level, so its memory key is the
 		// call's own identity: the joined asset list plus the joined check
 		// commands. A remembered approval covers exactly this sweep again.
-		riskClass, would, blocked, approvalNote := rehearsalM(mem, strings.Join(args.Assets, "\n"), strings.Join(checkCommands(args.Checks), "\n"), class, args.Confirm, args.DryRun)
+		riskClass, would, blocked, approvalNote := rehearsalM(mem, strings.Join(args.Assets, "\n"), args.Account, strings.Join(checkCommands(args.Checks), "\n"), class, args.Confirm, args.DryRun)
 		if args.DryRun {
 			if approvalNote == "" {
 				approvalNote = render.RehearsalNote
 			}
 			render.FillRehearsal(res, riskClass, would, blocked, approvalNote)
-			res.Plan = planSweep(ctx, cfg, args.Assets, len(args.Checks), concurrency, effectiveTimeout(args.Timeout))
+			res.Plan = planSweep(ctx, cfg, args.Assets, args.Account, len(args.Checks), concurrency, effectiveTimeout(args.Timeout))
 			return render.Text(res)
 		}
 		if !would {
 			render.FillRefusal(res, riskClass, blocked)
-			res.Plan = planSweep(ctx, cfg, args.Assets, len(args.Checks), concurrency, effectiveTimeout(args.Timeout))
+			res.Plan = planSweep(ctx, cfg, args.Assets, args.Account, len(args.Checks), concurrency, effectiveTimeout(args.Timeout))
 			return render.Text(res)
 		}
 
@@ -248,7 +250,7 @@ func registerCollectMultiTool(r *reg.Registry, cfg config.Config, mem approvalMe
 		results := runSweep(args.Assets, concurrency, sweepOptions[*jmsexec.MatrixRow]{}, func(asset string) *jmsexec.MatrixRow {
 			entry := &jmsexec.MatrixRow{Asset: jms.Opt(asset)}
 			hostStarted := time.Now()
-			s, err := koko.OpenSession(ctx, cfg.Koko, asset, timeout+180*time.Second)
+			s, err := koko.OpenSession(ctx, cfg.Koko, asset, args.Account, timeout+180*time.Second)
 			if err != nil {
 				entry.Ok = jms.OptBool(false)
 				// The session never opened, so the commands never left

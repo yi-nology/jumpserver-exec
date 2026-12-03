@@ -48,6 +48,24 @@ displayNames:
 
 （回查这些传输在堡垒机侧的记录用管理面的 `jms_file_transfers`——谁传的/哪个文件/成没成；它是另一个 server 的工具，不属于上面的清单。）
 
+**账号选择（`account`）**：所有开会话的工具都有可选 `account`（用户名或显示名；
+令牌路径也收 UUID）；`jmsx_relay`/`jmsx_relay_dir` 用 `source_account` /
+`destination_account` 分开指定。不传时：
+
+- 令牌路径：启用 → **非特权优先** → 用户名最小（确定性）；
+- 新版 koko（`Opt>` 落地页）：资产上有**多个具体账号时拒绝自动选**，回你
+  `pass account=<username>` 并列出账号 —— 这是为了防止静默以 root 跑；只有一个
+  具体账号时用它，并把实际账号写进答案；
+- 旧面板：**不能选账号**（连按回车接受 koko 的第一项），只能从连接横幅核对；
+  点名了但连成别的账号会失败（审计里会留下一条以 koko 首选账号建立的空会话）；
+- 动态账号（`@INPUT`/`@USER`/`@ANON`）**不在自动候选里**（连上时会问用户名，
+  这两条路径都没有答案）。
+
+⚠️ `jmsx_exec` / `jmsx_run` 的答案里 `account` 是**实际**登录名，不是请求的那个
+（其余工具的结果契约暂不带这个字段，但入参同样生效）。要普通账号就显式传。
+⚠️ 后台/文件类工具要用**同一个** `account`：`jmsx_bg_check` / `bg_cancel` / `get_file`
+换了账号可能读不到 `.pid` / 输出文件，看起来像任务丢了。
+
 **危险命令要 `confirm=true`**：命令被判定为 **DANGEROUS**（递归删除、重启、删用户、
 `mkfs`、提权……）时必须带 `confirm=true`，否则**命令不会执行**，工具回你一句
 `classified DANGEROUS; re-call with confirm=true to execute`，你补上标志再来一次即可。
@@ -199,9 +217,11 @@ jmsx_get_file {"asset":"192.0.2.71","remote_path":"/tmp/deploy.log"}
 
 进程是**脱离会话**的（`setsid`），所以堡垒机关掉连接不会杀掉它。
 标记文件写在输出旁边：`.rc` 退出码、`.pid` 进程号（取消靠它杀整组）、
-`.started` 启动时间戳（`JMS_BG_TTL` 超时判定的钟）。状态是五态：
+`.started` 启动时间戳（`JMS_BG_TTL` 超时判定的钟）。状态是五态 + `missing`：
 **running / success / error / cancelled / timeout**——`finished` 这个词已经没了，
 `bg_check` 按 `.rc` 里的退出码区分 success（0）和 error（非 0）。
+`missing` = 那个路径上没有任何输出/标记文件（从未启动，或已被 cleanup 清掉），
+**不要当成 running 继续轮询**。
 
 ---
 

@@ -7,9 +7,37 @@
 
 ### 变更
 
+- **TUI 不再静默以第一个账号（可能是 root）运行**：新版 koko 在资产有多个具体
+  账号且调用方未指定时拒绝自动选并列出账号；动态账号（`@INPUT`/`@USER`/`@ANON`）
+  不再自动选中；TUI 从连接横幅写回实际账号；旧面板点名账号只做核对。
+- **审批记忆的 key 加入账号**：一次为 `ops` 授予的确认不再能复用给 `root`。
+- **降级到 TUI 时携带令牌路径解析出的账号**（此前会丢失）。
+
 ### 新增
 
+- **新版 koko（`Opt>` 落地页）支持**：握手自动识别新版界面 —— 资产与账号都按
+  表格行号选择，连接后按连接行的 `@地址` 核对身份；搜索带重试、同名资产/账号
+  歧义与动态账号直接拒绝，旧资产面板继续支持。真实抓屏固件
+  `testdata/tui-v5-selection.txt`（账号显示名已脱敏）+ 假 koko 走查测试覆盖。
+- **账号选择**：所有开会话的工具新增可选 `account`（用户名/显示名；令牌路径也收
+  UUID）；`jmsx_relay` / `jmsx_relay_dir` 用 `source_account` /
+  `destination_account`。`jmsx_run` 的 `BatchResult` 新增 `account`（实际登录名）。
+
 ### 修复
+
+- **`jmsx_relay` / `jmsx_relay_dir` 在没有 REST 凭据时不再 panic**：先按
+  「relaying needs the connection-token backend」拒绝（`ErrTokenUnavailable`，
+  什么都没发出去），不再空指针崩溃；`resolveAsset` 本身也补了 nil-API 门，
+  未来调用方不会踩同一颗雷。
+- **`jmsx_bg_check` 对不存在的 path 不再报 `running`**：新增 `missing` 态 ——
+  该路径上既没有输出文件也没有任何标记（从未启动，或已被 cleanup 清掉）。
+  此前调用方会永远轮询一个不存在的任务。
+- **窗口读 `jmsx_get_file` 不再报假警**：`offset/length` 读只回答
+  `truncated=true`（这是窗口，不是损坏），不再取整文件校验和，也不再输出
+  `checksum_match=false` 和「只读回 N 字节」的误导性 warning；整文件读的
+  校验语义不变。
+- 新版 koko 的 shell 就绪判定不再被资产备注里的 prompt 样文本误触发；连接行解析
+  跳过表格行、支持带空格的显示名与 `地址:端口` / `地址:~` 的右边界。
 
 ## [0.17.0] - 2026-12-01
 ### 新增

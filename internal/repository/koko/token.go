@@ -167,8 +167,9 @@ type degradation struct {
 	via string
 	// name is the short form of the same fact.
 	name string
-	// account is the login the command ran as — empty when it is unknown,
-	// which is the case on the terminal path (koko picks the account).
+	// account is the login the command ran as. The terminal path reports
+	// the account it selected (new UI) or verified from the banner (old UI),
+	// so this is empty only when nothing could name it.
 	account string
 	// identity is who the session was authorised as on the bastion side.
 	identity string
@@ -218,7 +219,16 @@ func openToken(ctx context.Context, cfg Config, asset, account string, timeout t
 		walk:     time.Since(started),
 		reused:   reused,
 		fallback: func(timeout time.Duration) (Backend, error) {
-			return openTUI(context.Background(), cfg, asset, account, fallbackWalkBudget)
+			// Carry the account the token session was minted for: degrading
+			// must not silently change who the command runs as. The new TUI
+			// selects it by name; the old panel can only verify it.
+			// conn.account is the login the token was minted for; the request
+			// may be a UUID, which the TUI cannot match against its table.
+			acct := conn.account
+			if acct == "" {
+				acct = account
+			}
+			return openTUI(context.Background(), cfg, asset, acct, fallbackWalkBudget)
 		},
 	}, nil
 }
@@ -761,7 +771,7 @@ func (t *tokenBackend) degrade(command string, timeout time.Duration, cause erro
 		reason:  fmt.Sprintf("the connection-token path stopped working: %v", cause),
 		via:     b.Describe(),
 		name:    b.Name(),
-		account: "",
+		account: b.Account(),
 		// The identity IS known: it is the user the bastion authorised
 		// the terminal session as.
 		identity: b.Identity(),
@@ -805,9 +815,8 @@ func (t *tokenBackend) tokenPathDown() bool {
 
 // Account is the login name the session runs as.
 //
-// After a degradation it is the account of the OTHER path — and on the
-// terminal path that is often unknown (koko picks the account), so it is
-// empty rather than a guess.
+// After a degradation it is the account the terminal path actually reports
+// (selected by name on the new UI, verified from the banner on the old one).
 func (t *tokenBackend) Account() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()

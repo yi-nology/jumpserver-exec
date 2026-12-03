@@ -213,7 +213,7 @@ func TestLiveTheRelayMovesBytesBetweenTwoMachines(t *testing.T) {
 		t.Fatalf("write the source file: %v", err)
 	}
 
-	res, err := Relay(ctx, cfg, asset, source, other, "/tmp/.jms-live-relay-dst.bin", 120*time.Second)
+	res, err := Relay(ctx, cfg, asset, source, other, "/tmp/.jms-live-relay-dst.bin", "", "", 120*time.Second)
 	if err != nil {
 		t.Fatalf("relay: %v", err)
 	}

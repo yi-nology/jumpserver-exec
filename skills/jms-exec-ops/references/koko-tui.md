@@ -1,12 +1,13 @@
-# koko TUI 协议（2026-10-25 重新逆向）
+# koko TUI 协议（2026-10-25 重新逆向；2026-12-03 补新版 koko）
 
 > koko 是 JumpServer 的终端服务，只能在 **2222 端口**说它自己那套全屏 TUI。
 > 没有 WebSocket 通道，没有 `host:asset` 语法，`ConnectionToken` 也不是 SSH 凭据。
 > **唯一可编程的路径**就是：开 PTY → 在它的界面上打字 → 读屏幕。
 
-⚠️ **koko 的界面文案变过一轮。下面这份是当前实测的，照旧记录写会全盘失败。**
+⚠️ **koko 的界面文案变过两轮（旧面板一轮、`Opt>` 落地页一轮）。下面这份是当前实测的，照旧记录写会全盘失败。**
+⚠️ 代码里的 `v5` 前缀指的是**koko 界面代际**，不是 JumpServer 服务端版本：`10.60.64.11` 实测是 **JumpServer v4** + 新版 koko。
 
-## 1. 当前流程
+## 1. v4 流程（旧版部署仍在用）
 
 ```
 等面板       → 提示栏出现 "enter:连接"（行计数器 "1-34/49" 也能用）
@@ -18,7 +19,32 @@ Enter       → 选中匹配到的资产
 Enter       → 接受账号，落到 shell 提示符
 ```
 
-## 2. 新旧对照
+## 1.1 新版 koko 流程（`Opt>` 落地页；10.60.64.11 是 JumpServer v4，2026-12-03 实测）
+
+新版 koko 的落地页不是资产表，而是命令菜单（`Opt>` 提示符）；选资产/选账号都要输入
+**表格行号**，不是回车。
+
+```
+登录          → 横幅 + 菜单 + "Opt> "
+输入 /资产名 ⏎ → 资产表（页脚 "总数量：N"、"搜索：<关键字>"），提示符 "[Host]> "
+输入 行号 ⏎   → 账号表（"提示：输入资产[...]的账号ID"），提示符 "ID> "
+输入 行号 ⏎   → "开始连接到 <账号名>(<用户名>)@<地址>" → shell 提示符
+```
+
+要点：
+
+- `Opt>` 是就绪信号（旧面板的 `enter:连接` / 行计数器在新版上**不出现**）。
+- 搜索直接在 `Opt>` 输入；`/` 是搜索前缀，不是「打开搜索框」。
+- `Host>` / `ID>` 要的是**行号**；空回车只会重画列表，不会选中。
+- 只有一个授权账号时 koko 直接连接，**不画账号表**。
+- 账号表里的动态账号（`@INPUT` / `@USER` / `@ANON`）**不要选**：连上时会再问用户名，TUI 路径没有答案。
+- 连接横幅里的地址要与资产表的地址列核对（找 `@<地址>` 那一行）；账号名/用户名也从
+  这一行核对。**不要依赖横幅前缀**（`开始连接到` 是文案，会变；地址才是身份）。
+- 窄终端（80 列）会把提示符拆成竖排单字符（`I\nD\n>`）；判据要能容忍
+  （生产 PTY 是 220 列，不会这样）。
+- 真实抓屏固件：`internal/repository/koko/testdata/tui-v5-selection.txt`。
+
+## 2. v4 新旧对照
 
 | 环节 | 旧（**已失效**） | 现在（2026-10-25 实测） |
 |---|---|---|
@@ -54,12 +80,14 @@ Enter       → 接受账号，落到 shell 提示符
 
 | 东西 | 在哪 |
 |---|---|
-| 握手主流程 | `internal/repository/koko/koko.go` → `selectAsset` |
-| 就绪判定 | `koko.go` → `waitForPanel`（认行计数器 + `enter:连接`） |
-| 打开搜索框 | `koko.go` → `openSearchBox`（带重试） |
-| 搜索生效判定 | `selectAsset` 里等 `x:清除搜索` |
-| 资产名校验 | `koko.go` → `connectedAsset`（解析连接横幅） |
-| 常量定义 | `koko.go` → `panelHint` / `searchOpen` / `searchClear` / `noAsset` |
+| 握手主流程 | `internal/repository/koko/koko.go` → `selectAsset`（旧面板）/ `selectAssetV5`（新版） |
+| 就绪判定 | `waitForPanel` → `isV5Panel`（`Opt>`）或行计数器 / `enter:连接`（v4） |
+| 搜索 | `openSearchBox`（旧面板，带重试）/ `searchV5Asset`（新版，只在落地页仍可见时重试） |
+| 选资产 | 旧面板：`selectAsset` 的 Enter 循环；新版：`v5AssetRow` 读行号 |
+| 选账号 | 旧面板：连续 Enter；新版：`chooseV5Account` + `v5AccountRow` |
+| shell 提示符 | `promptRe`（含 RHEL/Kylin 的 `[user@host ~]#` 形式） |
+| 连接对象核对 | 旧面板：`connectedAsset`；新版：`v5ConnectLine`（找 `@<地址>` 行） |
+| 常量定义 | `panelHint` / `searchOpen` / `searchClear` / `noAsset` / `panelV5Prompt` / `hostPromptV5` / `v5AccountPrompt` / `idPromptV5` |
 
 改握手前**先照着当前屏幕抓一遍**（连上去 dump 原始输出），
 别照着这份文档以外的旧记录写。

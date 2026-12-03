@@ -36,7 +36,8 @@ func RegisterExecTools(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 	}
 	type execArgs struct {
 		Asset   string `json:"asset" jsonschema:"asset name, address or partial name as shown in JumpServer, e.g. node-071 or 192.0.2.71"`
-		Command string `json:"command" jsonschema:"shell command to run on the asset; runs as the asset account, NOT root -- use sudo -n yourself if root is needed"`
+		Account string `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
+		Command string `json:"command" jsonschema:"shell command to run on the asset; it runs as the asset account named in the answer (pass account= to choose that account) and is not elevated by the tool -- prefix with sudo -n if the account needs elevation"`
 		Timeout int    `json:"timeout,omitempty" jsonschema:"seconds to wait (default 60, max 600)"`
 		Full    bool   `json:"full,omitempty" jsonschema:"fetch the COMPLETE output even when it exceeds the terminal window (slower: costs extra round trips)"`
 		DryRun  bool   `json:"dry_run,omitempty" jsonschema:"classify the command and report whether it would run, WITHOUT running it (no session, no side effect)"`
@@ -45,7 +46,7 @@ func RegisterExecTools(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 
 	reg.Add(r, &mcp.Tool{
 		Name:         "jmsx_exec",
-		Description:  "Run a shell command on a JumpServer-managed machine THROUGH THE BASTION (koko 2222), returning stdout+stderr and the exit code. Use it for one command on one machine; jmsx_run runs several commands in one session, jmsx_exec_multi runs one command on many machines. The session is recorded in JumpServer's audit trail. The command runs as the asset account and is not elevated: prefix with 'sudo -n' for root. The answer names the account it ran as. Output is normally complete; with the koko terminal backend it is bounded by the terminal window, and full=true then fetches the rest (costs extra round trips).",
+		Description:  "Run a shell command on a JumpServer-managed machine THROUGH THE BASTION (koko 2222), returning stdout+stderr and the exit code. Use it for one command on one machine; jmsx_run runs several commands in one session, jmsx_exec_multi runs one command on many machines. The session is recorded in JumpServer's audit trail. The command runs as the asset account named in the answer -- pass account= to choose it; the tool itself does not elevate, so prefix with 'sudo -n' if the account needs elevation. Output is normally complete; with the koko terminal backend it is bounded by the terminal window, and full=true then fetches the rest (costs extra round trips).",
 		OutputSchema: render.Schema[jmsexec.CommandResult]()}, func(ctx context.Context, _ *mcp.CallToolRequest, args execArgs) (*mcp.CallToolResult, any, error) {
 		if strings.TrimSpace(args.Asset) == "" || strings.TrimSpace(args.Command) == "" {
 			return render.Failf("both asset and command are required")
@@ -58,7 +59,7 @@ func RegisterExecTools(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 		// rule the management plane's jms_job_run applies.
 		cmdClass := risk.Classify(args.Command)
 		if args.DryRun {
-			return render.Text(dryRunCommand(mem, args.Asset, args.Command, cmdClass, args.Confirm))
+			return render.Text(dryRunCommand(mem, args.Asset, args.Account, args.Command, cmdClass, args.Confirm))
 		}
 		// The gate reads the SAME judgement the rehearsal above would report —
 		// `would` is false exactly when the command needs a confirmation and
@@ -66,7 +67,7 @@ func RegisterExecTools(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 		// confirm=true granted earlier satisfies the gate for the identical
 		// command on the identical asset, and the note it returns rides into
 		// the answer so the trail shows why a dangerous command ran.
-		riskClass, would, blocked, note := rehearsalM(mem, args.Asset, args.Command, cmdClass, args.Confirm, false)
+		riskClass, would, blocked, note := rehearsalM(mem, args.Asset, args.Account, args.Command, cmdClass, args.Confirm, false)
 		if !would {
 			return render.Text(blockedCommand(args.Asset, args.Command, riskClass, blocked))
 		}
@@ -75,7 +76,7 @@ func RegisterExecTools(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 		// AFTER the multiplication, which a wrapped-negative sailed past.
 		timeout := commandTimeout(args.Timeout, 60)
 
-		k, err := koko.Open(ctx, cfg.Koko, args.Asset, "", timeout+90*time.Second)
+		k, err := koko.Open(ctx, cfg.Koko, args.Asset, args.Account, timeout+90*time.Second)
 		if err != nil {
 			return fail(err)
 		}
@@ -165,7 +166,8 @@ func RegisterExecTools(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 	})
 
 	type pingArgs struct {
-		Asset string `json:"asset" jsonschema:"asset name or address to test"`
+		Asset   string `json:"asset" jsonschema:"asset name or address to test"`
+		Account string `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
 	}
 	reg.Add(r, &mcp.Tool{
 		Name:         "jmsx_reachable",
@@ -175,7 +177,7 @@ func RegisterExecTools(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 			return render.Failf("asset is required")
 		}
 		res := &jmsexec.ReachableResult{Asset: args.Asset}
-		k, err := koko.Open(ctx, cfg.Koko, args.Asset, "", 90*time.Second)
+		k, err := koko.Open(ctx, cfg.Koko, args.Asset, args.Account, 90*time.Second)
 		if err != nil {
 			res.Error, res.Delivery = errFields(err)
 			return render.Text(res)

@@ -35,7 +35,8 @@ struct BgStartResult {
 /**
  * 一个后台命令的状态（jmsx_bg_check）。
  *
- * state：running / success / error / cancelled / timeout（kael 五态）；
+ * state：running / success / error / cancelled / timeout（kael 五态）+
+ * missing（那个路径上根本没有任务：从未启动，或文件已被 cleanup 清掉）。
  * success/error 时 exit_code 是命令的退出码（字符串，因为它是从机器上的
  * 标记文件里读出来的）。
  *
@@ -48,7 +49,7 @@ struct BgCheckResult {
   1: optional string asset,
   /** 输出文件的路径。 */
   2: optional string path,
-  /** running / success / error / cancelled / timeout（kael 五态）。 */
+  /** running / success / error / cancelled / timeout（kael 五态）；missing = 这个路径上没有任何标记文件（从未启动，或已被 cleanup 清掉）。 */
   3: optional string state,
   /** 退出码（跑完了才有）。 */
   4: optional string exit_code,

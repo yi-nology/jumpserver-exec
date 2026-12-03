@@ -63,9 +63,9 @@ struct GetFileResult {
   9: optional double seconds,
   /** 读回来的字节的校验和前缀。 */
   10: optional string local_sha256_prefix,
-  /** 机器上那个文件的校验和前缀。 */
+  /** 机器上那个文件的校验和前缀（只有整文件读才取；窗口读不返回）。 */
   11: optional string remote_sha256_prefix,
-  /** 两边对得上吗（只有整文件读才对得上）。 */
+  /** 两边对得上吗（整文件读才返回这一格；窗口读没有可比的对象）。 */
   12: optional bool checksum_match,
   /** 文件内容（没写本地文件时才有）。 */
   13: optional string content,

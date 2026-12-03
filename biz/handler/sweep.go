@@ -188,6 +188,7 @@ func registerExecMultiTool(r *reg.Registry, cfg config.Config, mem approvalMemor
 
 	type multiArgs struct {
 		Assets      []string `json:"assets" jsonschema:"asset names or addresses to run the command on"`
+		Account     string   `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
 		Command     string   `json:"command" jsonschema:"the shell command to run on every asset"`
 		Timeout     int      `json:"timeout,omitempty" jsonschema:"seconds allowed per asset (default 60)"`
 		StopOnError bool     `json:"stop_on_error,omitempty" jsonschema:"stop handing out further assets after the first failure instead of trying the rest"`
@@ -220,18 +221,18 @@ func registerExecMultiTool(r *reg.Registry, cfg config.Config, mem approvalMemor
 		// call's own identity: the joined asset list plus the command. A
 		// remembered approval therefore covers exactly this sweep again —
 		// same hosts, same command — and nothing wider.
-		riskClass, would, blocked, approvalNote := rehearsalM(mem, strings.Join(args.Assets, "\n"), args.Command, cmdClass, args.Confirm, args.DryRun)
+		riskClass, would, blocked, approvalNote := rehearsalM(mem, strings.Join(args.Assets, "\n"), args.Account, args.Command, cmdClass, args.Confirm, args.DryRun)
 		if args.DryRun {
 			if approvalNote == "" {
 				approvalNote = render.RehearsalNote
 			}
 			render.FillRehearsal(res, riskClass, would, blocked, approvalNote)
-			res.Plan = planSweep(ctx, cfg, args.Assets, 1, concurrency, effectiveTimeout(args.Timeout))
+			res.Plan = planSweep(ctx, cfg, args.Assets, args.Account, 1, concurrency, effectiveTimeout(args.Timeout))
 			return render.Text(res)
 		}
 		if !would {
 			render.FillRefusal(res, riskClass, blocked)
-			res.Plan = planSweep(ctx, cfg, args.Assets, 1, concurrency, effectiveTimeout(args.Timeout))
+			res.Plan = planSweep(ctx, cfg, args.Assets, args.Account, 1, concurrency, effectiveTimeout(args.Timeout))
 			return render.Text(res)
 		}
 
@@ -264,7 +265,7 @@ func registerExecMultiTool(r *reg.Registry, cfg config.Config, mem approvalMemor
 		}, func(asset string) *jmsexec.HostResult {
 			entry := &jmsexec.HostResult{Asset: jms.Opt(asset)}
 			hostStarted := time.Now()
-			s, err := koko.OpenSession(ctx, cfg.Koko, asset, timeout+120*time.Second)
+			s, err := koko.OpenSession(ctx, cfg.Koko, asset, args.Account, timeout+120*time.Second)
 			if err != nil {
 				entry.Ok = jms.OptBool(false)
 				// The session never opened, so the command never

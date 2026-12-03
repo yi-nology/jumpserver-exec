@@ -73,7 +73,7 @@ func fakeAssets(n int) []string {
 // TestPlanSweepPricesTwentyHosts is the case the plan exists for: twenty
 // machines, three facts each, the default concurrency of four.
 func TestPlanSweepPricesTwentyHosts(t *testing.T) {
-	plan := planSweep(context.Background(), config.Config{}, fakeAssets(20), 3, 4, 60)
+	plan := planSweep(context.Background(), config.Config{}, fakeAssets(20), "", 3, 4, 60)
 
 	if got := planNumber(t, plan, "hosts"); got != 20 {
 		t.Errorf("hosts = %v, want 20", got)
@@ -119,7 +119,7 @@ func TestPlanSweepPricesTwentyHosts(t *testing.T) {
 // The knob is the point of the estimate: if more concurrency makes the sweep
 // cheaper, the plan has to say what it buys.
 func TestPlanSweepSaysWhatMoreConcurrencyBuys(t *testing.T) {
-	plan := planSweep(context.Background(), config.Config{}, fakeAssets(20), 3, 4, 60)
+	plan := planSweep(context.Background(), config.Config{}, fakeAssets(20), "", 3, 4, 60)
 
 	faster := plan.GetAtMaxConcurrency()
 	if faster == nil {
@@ -140,7 +140,7 @@ func TestPlanSweepSaysWhatMoreConcurrencyBuys(t *testing.T) {
 // A sweep that already runs at the ceiling has nothing to gain, so it must
 // not claim otherwise.
 func TestPlanSweepSaysNothingToGainAtTheCeiling(t *testing.T) {
-	plan := planSweep(context.Background(), config.Config{}, fakeAssets(20), 1, 8, 60)
+	plan := planSweep(context.Background(), config.Config{}, fakeAssets(20), "", 1, 8, 60)
 	if plan.GetAtMaxConcurrency() != nil {
 		t.Errorf("the plan suggests a concurrency that is already in use: %v", plan)
 	}
@@ -173,7 +173,7 @@ func TestPlanSweepClampsConcurrencyLikeTheRun(t *testing.T) {
 // A plan built on numbers nobody measured must say so, rather than pass a
 // guess off as a measurement.
 func TestPlanSweepSaysWhereItsNumbersCameFrom(t *testing.T) {
-	plan := planSweep(context.Background(), config.Config{}, fakeAssets(4), 1, 4, 60)
+	plan := planSweep(context.Background(), config.Config{}, fakeAssets(4), "", 1, 4, 60)
 	if plan.GetWalkSource() == "" {
 		t.Fatal("the plan does not say where its walk cost came from")
 	}

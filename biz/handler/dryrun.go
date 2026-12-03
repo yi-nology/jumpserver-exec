@@ -30,8 +30,8 @@ import (
 type approvalMemory interface {
 	Enabled() bool
 	TTL() time.Duration
-	Grant(asset, command string)
-	Satisfied(asset, command string) (bool, time.Time)
+	Grant(asset, account, command string)
+	Satisfied(asset, account, command string) (bool, time.Time)
 }
 
 // rehearsalM is the confirmation gate with the kael-style approval memory:
@@ -52,7 +52,7 @@ type approvalMemory interface {
 // read-only mode (since kit #38 the registry gate refuses those tools
 // before any handler; the nil is defense in depth behind it), so under
 // JMS_READ_ONLY=1 this degrades to the plain risk verdict.
-func rehearsalM(mem approvalMemory, asset, command string, class jms.CommandClass, confirm bool, dryRun bool) (riskClass string, would bool, blocked string, note string) {
+func rehearsalM(mem approvalMemory, asset, account, command string, class jms.CommandClass, confirm bool, dryRun bool) (riskClass string, would bool, blocked string, note string) {
 	riskClass = class.String()
 	if !risk.RequiresConfirmation(class) {
 		return riskClass, true, "", ""
@@ -66,14 +66,14 @@ func rehearsalM(mem approvalMemory, asset, command string, class jms.CommandClas
 				// 「这条命令在这台资产上被授权过」，不是「它被执行过」——所以
 				// 会话没开起来（OpenSession 失败返回 fail(err)）同样记：授权的
 				// 这一事实已成立，下次同一调用凭记忆免确认；免的是确认，不是留痕。
-				mem.Grant(asset, command)
+				mem.Grant(asset, account, command)
 				note = fmt.Sprintf("dangerous command confirmed and remembered; this exact command on this asset needs no further confirmation for %s", mem.TTL())
 			}
 		}
 		return riskClass, true, "", note
 	}
 	if mem != nil && mem.Enabled() {
-		if ok, at := mem.Satisfied(asset, command); ok {
+		if ok, at := mem.Satisfied(asset, account, command); ok {
 			return riskClass, true, "", fmt.Sprintf("confirmed via remembered approval granted at %s (expires %s)",
 				at.Format(time.RFC3339), at.Add(mem.TTL()).Format(time.RFC3339))
 		}
@@ -83,11 +83,11 @@ func rehearsalM(mem approvalMemory, asset, command string, class jms.CommandClas
 }
 
 // dryRunCommand is the dry-run answer of a single command.
-func dryRunCommand(mem approvalMemory, asset, command string, class jms.CommandClass, confirm bool) *jmsexec.CommandResult {
+func dryRunCommand(mem approvalMemory, asset, account, command string, class jms.CommandClass, confirm bool) *jmsexec.CommandResult {
 	// It would run if it needs no confirmation — or if the confirmation is
 	// already there, given live or remembered. A rehearsal grants nothing:
 	// dryRun=true keeps the approval memory untouched.
-	riskClass, would, blocked, note := rehearsalM(mem, asset, command, class, confirm, true)
+	riskClass, would, blocked, note := rehearsalM(mem, asset, account, command, class, confirm, true)
 	if note == "" {
 		note = render.RehearsalNote
 	}

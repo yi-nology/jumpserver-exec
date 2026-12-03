@@ -36,12 +36,14 @@ func NewMemory(ttl time.Duration) *Memory {
 func (m *Memory) Enabled() bool      { return m.ttl > 0 }
 func (m *Memory) TTL() time.Duration { return m.ttl }
 
-func Key(asset, command string) string {
-	sum := sha256.Sum256([]byte(asset + "\x00" + strings.TrimSpace(command)))
+func Key(asset, account, command string) string {
+	// The account is part of the key: an approval given for a command run as
+	// one account must not license the same command as a more privileged one.
+	sum := sha256.Sum256([]byte(asset + "\x00" + account + "\x00" + strings.TrimSpace(command)))
 	return hex.EncodeToString(sum[:])
 }
 
-func (m *Memory) Grant(asset, command string) {
+func (m *Memory) Grant(asset, account, command string) {
 	if !m.Enabled() {
 		return
 	}
@@ -55,17 +57,17 @@ func (m *Memory) Grant(asset, command string) {
 			delete(m.hits, k)
 		}
 	}
-	m.hits[Key(asset, command)] = now.Add(m.ttl)
+	m.hits[Key(asset, account, command)] = now.Add(m.ttl)
 }
 
 // Satisfied reports a live remembered approval and when it was granted.
-func (m *Memory) Satisfied(asset, command string) (bool, time.Time) {
+func (m *Memory) Satisfied(asset, account, command string) (bool, time.Time) {
 	if !m.Enabled() {
 		return false, time.Time{}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	exp, ok := m.hits[Key(asset, command)]
+	exp, ok := m.hits[Key(asset, account, command)]
 	if !ok || m.clk.Now().After(exp) {
 		return false, time.Time{}
 	}

@@ -378,11 +378,29 @@ func checkAssetUsable(ctx context.Context, cfg Config, asset, account string) er
 	if len(accts) == 0 {
 		return fmt.Errorf("%w: a session needs one (an asset permission that grants no account cannot be logged into)", ErrNoAccountOnAsset)
 	}
-	if account != "" {
-		if _, ok := findAccount(accts, account); ok {
-			return nil
+	if account == "" {
+		for _, a := range accts {
+			if a.Active && !isDynamicAccount(a) {
+				return nil
+			}
 		}
-		return accountListError(account, accts)
+		return fmt.Errorf("%w: the asset has no active static account (only disabled or "+
+			"dynamic @INPUT/@USER ones)", ErrNoAccountOnAsset)
+	}
+	if account != "" {
+		a, matches := findAccount(accts, account)
+		switch {
+		case matches == 0:
+			return accountListError(account, accts)
+		case matches > 1:
+			return fmt.Errorf("account %q matches %d accounts on the asset; use the username",
+				account, matches)
+		}
+		if isDynamicAccount(a) {
+			return fmt.Errorf("account %q is a dynamic one: its login name is chosen at "+
+				"connect time and the terminal path cannot supply it", account)
+		}
+		return nil
 	}
 	return nil
 }

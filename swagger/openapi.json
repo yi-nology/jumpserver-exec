@@ -90,6 +90,10 @@
             "type": "string",
             "description": "asset name or address"
           },
+          "account": {
+            "type": "string",
+            "description": "account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"
+          },
           "path": {
             "type": "string",
             "description": "the output path returned by jmsx_bg_start"
@@ -112,6 +116,10 @@
           "asset": {
             "type": "string",
             "description": "asset name or address"
+          },
+          "account": {
+            "type": "string",
+            "description": "account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"
           },
           "path": {
             "type": "string",
@@ -139,6 +147,10 @@
             "type": "string",
             "description": "asset name or address"
           },
+          "account": {
+            "type": "string",
+            "description": "account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"
+          },
           "command": {
             "type": "string",
             "description": "the long-running command to start"
@@ -164,6 +176,10 @@
           "asset": {
             "type": "string",
             "description": "asset name or address"
+          },
+          "account": {
+            "type": "string",
+            "description": "account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"
           },
           "checks": {
             "type": [
@@ -222,6 +238,10 @@
             },
             "description": "asset names or addresses to sweep"
           },
+          "account": {
+            "type": "string",
+            "description": "account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"
+          },
           "checks": {
             "type": [
               "null",
@@ -277,9 +297,13 @@
             "type": "string",
             "description": "asset name, address or partial name as shown in JumpServer, e.g. node-071 or 192.0.2.71"
           },
+          "account": {
+            "type": "string",
+            "description": "account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"
+          },
           "command": {
             "type": "string",
-            "description": "shell command to run on the asset; runs as the asset account, NOT root -- use sudo -n yourself if root is needed"
+            "description": "shell command to run on the asset; it runs as the asset account named in the answer (pass account= to choose that account) and is not elevated by the tool -- prefix with sudo -n if the account needs elevation"
           },
           "timeout": {
             "type": "integer",
@@ -316,6 +340,10 @@
               "type": "string"
             },
             "description": "asset names or addresses to run the command on"
+          },
+          "account": {
+            "type": "string",
+            "description": "account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"
           },
           "command": {
             "type": "string",
@@ -355,6 +383,10 @@
             "type": "string",
             "description": "asset name or address"
           },
+          "account": {
+            "type": "string",
+            "description": "account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"
+          },
           "remote_path": {
             "type": "string",
             "description": "directory on the asset to download"
@@ -381,6 +413,10 @@
           "asset": {
             "type": "string",
             "description": "asset name or address"
+          },
+          "account": {
+            "type": "string",
+            "description": "account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"
           },
           "remote_path": {
             "type": "string",
@@ -434,6 +470,10 @@
             "type": "string",
             "description": "asset name or address"
           },
+          "account": {
+            "type": "string",
+            "description": "account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"
+          },
           "local_path": {
             "type": "string",
             "description": "directory on this machine to upload"
@@ -469,6 +509,10 @@
           "asset": {
             "type": "string",
             "description": "asset name or address"
+          },
+          "account": {
+            "type": "string",
+            "description": "account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"
           },
           "local_path": {
             "type": "string",
@@ -512,6 +556,10 @@
           "asset": {
             "type": "string",
             "description": "asset name or address to test"
+          },
+          "account": {
+            "type": "string",
+            "description": "account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"
           }
         },
         "required": [
@@ -537,6 +585,14 @@
           "destination_path": {
             "type": "string",
             "description": "path to write the file to on the destination machine"
+          },
+          "source_account": {
+            "type": "string",
+            "description": "account to log in as on the source machine: username or display name. Omit to let the bastion choose"
+          },
+          "destination_account": {
+            "type": "string",
+            "description": "account to log in as on the destination machine: username or display name. Omit to let the bastion choose"
           },
           "timeout": {
             "type": "integer",
@@ -575,6 +631,14 @@
             "type": "string",
             "description": "directory to extract into on the destination machine; created if missing"
           },
+          "source_account": {
+            "type": "string",
+            "description": "account to log in as on the source machine: username or display name. Omit to let the bastion choose"
+          },
+          "destination_account": {
+            "type": "string",
+            "description": "account to log in as on the destination machine: username or display name. Omit to let the bastion choose"
+          },
           "timeout": {
             "type": "integer",
             "description": "seconds per internal step (default 300)"
@@ -599,6 +663,10 @@
           "asset": {
             "type": "string",
             "description": "asset name or address, e.g. node-071"
+          },
+          "account": {
+            "type": "string",
+            "description": "account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"
           },
           "commands": {
             "type": [
@@ -635,6 +703,10 @@
           "asset": {
             "type": "string",
             "description": "asset name or address"
+          },
+          "account": {
+            "type": "string",
+            "description": "account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"
           }
         },
         "required": [
@@ -3014,6 +3086,12 @@
               "null",
               "string"
             ]
+          },
+          "account": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "required": [
@@ -3612,7 +3690,7 @@
     },
     "/api/v1/tools/jmsx_bg_check/invoke": {
       "post": {
-        "description": "[risk: write] Check whether a background command started with jmsx_bg_start is still running, and whether it has finished. The state is one of running / success / error / cancelled / timeout (the timeout state appears only when JMS_BG_TTL is set and the job outlives it). Read the output itself with jmsx_get_file. The output and the exit-marker files stay on the asset after the task finishes (they are not removed automatically): pass cleanup=true to have this check remove them once it reports a finished state — a finished check without cleanup answers with a note saying the files are still there.",
+        "description": "[risk: write] Check whether a background command started with jmsx_bg_start is still running, and whether it has finished. The state is one of running / success / error / cancelled / timeout / missing (timeout appears only when JMS_BG_TTL is set and the job outlives it; missing means there is no job at that path — never started there, or an earlier cleanup removed its files). Read the output itself with jmsx_get_file. The output and the exit-marker files stay on the asset after the task finishes (they are not removed automatically): pass cleanup=true to have this check remove them once it reports a finished state — a finished check without cleanup answers with a note saying the files are still there.",
         "operationId": "invoke_jmsx_bg_check",
         "requestBody": {
           "content": {
@@ -3848,7 +3926,7 @@
     },
     "/api/v1/tools/jmsx_exec/invoke": {
       "post": {
-        "description": "[risk: write] Run a shell command on a JumpServer-managed machine THROUGH THE BASTION (koko 2222), returning stdout+stderr and the exit code. Use it for one command on one machine; jmsx_run runs several commands in one session, jmsx_exec_multi runs one command on many machines. The session is recorded in JumpServer's audit trail. The command runs as the asset account and is not elevated: prefix with 'sudo -n' for root. The answer names the account it ran as. Output is normally complete; with the koko terminal backend it is bounded by the terminal window, and full=true then fetches the rest (costs extra round trips).",
+        "description": "[risk: write] Run a shell command on a JumpServer-managed machine THROUGH THE BASTION (koko 2222), returning stdout+stderr and the exit code. Use it for one command on one machine; jmsx_run runs several commands in one session, jmsx_exec_multi runs one command on many machines. The session is recorded in JumpServer's audit trail. The command runs as the asset account named in the answer -- pass account= to choose it; the tool itself does not elevate, so prefix with 'sudo -n' if the account needs elevation. Output is normally complete; with the koko terminal backend it is bounded by the terminal window, and full=true then fetches the rest (costs extra round trips).",
         "operationId": "invoke_jmsx_exec",
         "requestBody": {
           "content": {
@@ -4025,7 +4103,7 @@
     },
     "/api/v1/tools/jmsx_get_file/invoke": {
       "post": {
-        "description": "[risk: read] Read a file FROM an asset through the bastion and return its content (base64-encoded over the wire, decoded for you). Pass offset and length to read only part of it: the window is applied on the remote side, so peeking at the head of a huge log costs only the bytes you asked for. A whole file is held in memory on this machine, so for a big one ask for a window rather than the lot. On the koko terminal path the answer is additionally bounded by the pane (a few dozen rows): larger files come back with truncated=true and the full size in available_bytes, so narrow the range server-side with head/sed/tail rather than assuming you saw everything.",
+        "description": "[risk: read] Read a file FROM an asset through the bastion and return its content (base64-encoded over the wire, decoded for you). Pass offset and length to read only part of it: the window is applied on the remote side, so peeking at the head of a huge log costs only the bytes you asked for. A whole file is held in memory on this machine, so for a big one ask for a window rather than the lot. truncated=true means the answer covers only part of the file (a window you asked for, or a pane-bounded read): available_bytes is the full size. checksum_match is answered only for a whole-file read — a window has no comparable whole-file checksum.",
         "operationId": "invoke_jmsx_get_file",
         "requestBody": {
           "content": {
@@ -4497,7 +4575,7 @@
     },
     "/api/v1/tools/jmsx_run/invoke": {
       "post": {
-        "description": "[risk: write] Run several commands on ONE machine through a single bastion session and return each result in order. Much cheaper than calling jmsx_exec repeatedly: each exec re-walks the koko TUI (~10s), this pays it once. Use it when you need several facts from the same host, or a short sequence that depends on earlier output. Commands still run as the asset account and are fully recorded.",
+        "description": "[risk: write] Run several commands on ONE machine through a single bastion session and return each result in order. Much cheaper than calling jmsx_exec repeatedly: each exec re-walks the koko TUI (~10s), this pays it once. Use it when you need several facts from the same host, or a short sequence that depends on earlier output. Commands still run as the asset account and are fully recorded; the answer names that account (pass account= to choose it).",
         "operationId": "invoke_jmsx_run",
         "requestBody": {
           "content": {

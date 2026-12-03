@@ -25,6 +25,7 @@ func registerRunTool(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 
 	type runArgs struct {
 		Asset    string   `json:"asset" jsonschema:"asset name or address, e.g. node-071"`
+		Account  string   `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
 		Commands []string `json:"commands" jsonschema:"commands to run in order on the same shell; far cheaper than one call per command"`
 		Timeout  int      `json:"timeout,omitempty" jsonschema:"seconds allowed per command (default 60)"`
 		DryRun   bool     `json:"dry_run,omitempty" jsonschema:"classify the commands and report whether they would run, WITHOUT running them (no session, no side effect)"`
@@ -36,7 +37,7 @@ func registerRunTool(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 		Description: "Run several commands on ONE machine through a single bastion session and return each result in order. " +
 			"Much cheaper than calling jmsx_exec repeatedly: each exec re-walks the koko TUI (~10s), this pays it once. " +
 			"Use it when you need several facts from the same host, or a short sequence that depends on earlier output. " +
-			"Commands still run as the asset account and are fully recorded.",
+			"Commands still run as the asset account and are fully recorded; the answer names that account (pass account= to choose it).",
 		OutputSchema: render.Schema[jmsexec.BatchResult]()}, func(ctx context.Context, _ *mcp.CallToolRequest, args runArgs) (*mcp.CallToolResult, any, error) {
 		if len(args.Commands) == 0 {
 			return render.Failf("commands is required and must not be empty")
@@ -60,7 +61,7 @@ func registerRunTool(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 		// The batch is one approval unit: the joined command list is the
 		// memory key, so a remembered approval covers exactly this batch
 		// on this asset — nothing wider.
-		riskClass, would, blocked, note := rehearsalM(mem, args.Asset, strings.Join(args.Commands, "\n"), cmdClass, args.Confirm, args.DryRun)
+		riskClass, would, blocked, note := rehearsalM(mem, args.Asset, args.Account, strings.Join(args.Commands, "\n"), cmdClass, args.Confirm, args.DryRun)
 		if args.DryRun {
 			if note == "" {
 				note = render.RehearsalNote
@@ -75,7 +76,7 @@ func registerRunTool(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 		timeout := commandTimeout(args.Timeout, 60)
 		// Opening the session is paid once; each command then gets its own
 		// budget on top of it.
-		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, timeout+120*time.Second)
+		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, timeout+120*time.Second)
 		if err != nil {
 			return fail(err)
 		}
@@ -84,6 +85,9 @@ func registerRunTool(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 		results, runErr := s.Exec(args.Commands, timeout)
 		res.Results = results
 		res.Stats = s.Stats()
+		if acct := s.Account(); acct != "" {
+			res.Account = jms.Opt(acct)
+		}
 		// Why the gate let a dangerous batch through (live confirm granted /
 		// remembered approval). The trail reads this.
 		if note != "" {
