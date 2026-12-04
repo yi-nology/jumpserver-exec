@@ -27,6 +27,9 @@ go.work.sum
 __pycache__/
 *.pyc
 
+# 集成产物（integrations/build.py 生成，不入库）
+/integrations/dist/
+
 # ZCode 会话工具的工作目录（agent 运行时自己生成）
 .video_agent/
 .v2c/

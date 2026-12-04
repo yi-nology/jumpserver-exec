@@ -1,0 +1,23 @@
+{
+  "name": "jms-exec-ops",
+  "version": "1.0.0",
+  "description": "经 JumpServer 堡垒机在受管机器上执行命令、传文件，并携带 jms-exec-ops 操作手册（技能 + stdio MCP 注册）。",
+  "author": {
+    "name": "yi-nology",
+    "url": "https://github.com/yi-nology/jumpserver-exec"
+  },
+  "keywords": ["jumpserver", "bastion", "ssh", "mcp", "ops"],
+  "userConfig": {
+    "jumpserver_url": {
+      "type": "string",
+      "title": "JumpServer URL",
+      "description": "堡垒机地址，例如 https://jumpserver.example.com"
+    },
+    "token": {
+      "type": "string",
+      "title": "Exec Token",
+      "description": "执行面专用 PrivateToken（JUMPSERVER_EXEC_TOKEN）；不要与管理面共用。",
+      "sensitive": true
+    }
+  }
+}

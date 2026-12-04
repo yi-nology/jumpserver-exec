@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "jms-exec": {
+      "type": "stdio",
+      "command": "__BINARY__",
+      "args": [],
+      "env": {
+        "JUMPSERVER_URL": "${user_config.jumpserver_url}",
+        "JUMPSERVER_EXEC_TOKEN": "${user_config.token}"
+      }
+    }
+  }
+}

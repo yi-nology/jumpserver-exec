@@ -1,0 +1,14 @@
+{
+  "_comment": "通用 stdio 模板：Claude Code / Cursor / Trae / Cline / Cherry Studio 等认 mcpServers 的客户端直接改路径与 env。",
+  "mcpServers": {
+    "jms-exec": {
+      "type": "stdio",
+      "command": "/absolute/path/to/jumpserver-exec",
+      "args": [],
+      "env": {
+        "JUMPSERVER_URL": "https://jumpserver.example.com",
+        "JUMPSERVER_EXEC_TOKEN": "replace-me"
+      }
+    }
+  }
+}

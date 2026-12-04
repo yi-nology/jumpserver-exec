@@ -13,11 +13,19 @@ descriptions:
   zh-Hans: "通过堡垒机在受管机器上执行命令与传文件：单条/多条/多台并发/长任务后台、文件上传下载取段、大输出截断处理、本机执行留痕查询。涉及连机器执行命令、批量下发、查磁盘日志、传文件、部署、健康巡检、查机器负载、连通性排障、K8s 集群巡检排障（跳板机 kubectl）、查「谁试过什么被拦下了」时使用。"
 displayNames:
   zh-Hans: "堡垒机执行面"
+metadata:
+  octop:
+    emoji: "🖥️"
+    display_name: "堡垒机执行面"
 ---
 
 # 在受管机器上干活
 
 **一切经堡垒机 koko(2222)，会话有录像。** 不接受直连 SSH。
+
+> **Octop 接入**：Octop 的连接器会给工具名加前缀（server 名为 `jms-exec` 时是
+> `jms-exec_jmsx_exec`）。下文用裸名指代，实际调用按你看到的名字来。连接器怎么配
+> 见本仓 `docs/OCTOP.md`。
 
 ---
 
@@ -42,7 +50,7 @@ displayNames:
 | **K8s 集群巡检 / 排障** | K8s 平台资产开不出 shell，走跳板机 kubectl 配方：[`references/k8s-kubectl.md`](references/k8s-kubectl.md) |
 | 想知道连接池里现在有什么 | `jmsx_pool_status` |
 | 想先算一次会话划不划算 | `jmsx_session_cost` |
-| 不知道资产叫什么 | `jmsx_inventory` |
+| 不知道资产叫什么 | `jmsx_inventory`（有 REST 凭据时才注册） |
 | **查「谁在这里试过什么、被谁拦下了」** | `jmsx_audit_query`（本机门禁留痕，堡垒机上查不到） |
 <!-- /tools:exec -->
 

@@ -1,0 +1,14 @@
+{
+  "jms-exec": {
+    "display_name": "JumpServer 执行面",
+    "transport": "stdio",
+    "command": "/absolute/path/to/jumpserver-exec",
+    "args": [],
+    "env": {
+      "JUMPSERVER_URL": "https://jumpserver.example.com",
+      "JMS_READ_ONLY": "0",
+      "JUMPSERVER_EXEC_TOKEN": "replace-me"
+    },
+    "default_open": true
+  }
+}

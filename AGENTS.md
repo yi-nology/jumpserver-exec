@@ -55,6 +55,7 @@ etc/ deploy/ monitoring/ rpcx/ kitex_gen/
                              # （空）hz 骨架里的其余层：见各目录里的 README
 script/                     # 构建 / 发布 / 生成 / 校验
 skills/                     # 给 AI 的操作手册
+integrations/                # 接入其它 AI 客户端：octop + zcode/minimax/codebuddy/qoder/workbuddy/doubao-work
 ```
 
 ⚠️ **入口层在仓根**：一个仓一个二进制，二进制就是仓根那个 `package main` ⇒
@@ -450,6 +451,8 @@ SSH 协议给了一个精确的判据：服务器**先回包再执行**（RFC 42
 | [`README.md`](README.md) | **对外入口**：定位、前置条件、五分钟装好、安全模型、已知行为 |
 | [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) | 环境变量、koko 接线、两条会话路径、连接池、传输与中转、自检、工具速查、故障对照表 |
 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | 构建、发布、迭代流程、验证要求、常见坑（**改代码前看这个**） |
+| [`docs/OCTOP.md`](docs/OCTOP.md) | 接入 Octop：自定义 MCP 连接器（stdio / streamable_http）、skill 插件、私有市场 |
+| [`integrations/README.md`](integrations/README.md) | 接入其它 AI 客户端：ZCode / MiniMax / CodeBuddy / Qoder / WorkBuddy / 豆包工作 + 通用模板 |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | 怎么参与：跑测试、加工具的规矩、提交约定 |
 | [`SECURITY.md`](SECURITY.md) | 漏洞报告渠道、凭据处理纪律 |
 | [`CHANGELOG.md`](CHANGELOG.md) | 变更记录（Keep a Changelog） |

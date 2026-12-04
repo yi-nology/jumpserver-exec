@@ -1,0 +1,7 @@
+id: jms-exec-ops
+version: 1.0.0
+name: 堡垒机执行面技能
+description: 通过 JumpServer 堡垒机在受管机器上执行命令与传文件的操作手册（kind=skill，只同步技能，不注册工具）
+icon: "🖥️"
+kind: skill
+entry: main.py

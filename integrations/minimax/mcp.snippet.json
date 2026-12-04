@@ -1,0 +1,18 @@
+{
+  "_comment": "并进 ~/.minimax/mcp.json 的 mcpServers（沿用面板已有条目的形状：type/enabled/configured/description）。",
+  "mcpServers": {
+    "jms-exec": {
+      "type": "stdio",
+      "enabled": true,
+      "configured": true,
+      "description": "经 JumpServer 堡垒机在受管机器上执行命令、传文件，会话全程录像可审计（19 个工具；无 REST 凭据时 18 个，缺 jmsx_inventory）。",
+      "command": "/absolute/path/to/jumpserver-exec",
+      "args": [],
+      "env": {
+        "JUMPSERVER_URL": "https://jumpserver.example.com",
+        "JUMPSERVER_EXEC_TOKEN": "replace-me"
+      },
+      "builtin": false
+    }
+  }
+}

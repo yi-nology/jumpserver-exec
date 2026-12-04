@@ -1,0 +1,11 @@
+{
+  "jms-exec": {
+    "display_name": "JumpServer 执行面",
+    "transport": "streamable_http",
+    "url": "http://127.0.0.1:8732/mcp",
+    "headers": {
+      "Authorization": "Bearer YOUR_TOKEN"
+    },
+    "default_open": true
+  }
+}

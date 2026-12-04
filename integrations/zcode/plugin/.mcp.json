@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "jms-exec": {
+      "type": "stdio",
+      "command": "__BINARY__",
+      "args": [],
+      "env": {
+        "JUMPSERVER_URL": "${user_config.jumpserver_url}",
+        "JUMPSERVER_EXEC_TOKEN": "${user_config.token}"
+      },
+      "enabled": true,
+      "timeoutMs": 30000
+    },
+    "jms-exec-http": {
+      "type": "http",
+      "url": "${user_config.http_url}",
+      "headers": {
+        "Authorization": "Bearer ${user_config.http_token}"
+      },
+      "enabled": false,
+      "timeoutMs": 30000
+    }
+  }
+}

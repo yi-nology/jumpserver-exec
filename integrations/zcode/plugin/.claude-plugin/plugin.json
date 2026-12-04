@@ -1,0 +1,52 @@
+{
+  "name": "jms-exec-ops",
+  "description": "Operate machines through the JumpServer bastion: run commands, transfer files, and query execution audit. Packages the jms-exec-ops skill plus a stdio MCP server entry.",
+  "description_i18n": {
+    "en": "Operate machines through the JumpServer bastion: run commands, transfer files, and query execution audit. Packages the jms-exec-ops skill plus a stdio MCP server entry.",
+    "zh-CN": "经 JumpServer 堡垒机在受管机器上执行命令与传文件的操作手册，并注册 jms-exec MCP 服务。"
+  },
+  "version": "1.0.0",
+  "author": {
+    "name": "yi-nology",
+    "url": "https://github.com/yi-nology/jumpserver-exec"
+  },
+  "keywords": [
+    "jumpserver",
+    "bastion",
+    "ssh",
+    "mcp",
+    "ops"
+  ],
+  "userConfig": {
+    "jumpserver_url": {
+      "title": "JumpServer URL",
+      "description": "堡垒机地址，例如 https://jumpserver.example.com",
+      "type": "string",
+      "required": true,
+      "default": ""
+    },
+    "token": {
+      "title": "Exec Token",
+      "description": "执行面专用 PrivateToken（JUMPSERVER_EXEC_TOKEN）；不要与管理面共用。",
+      "type": "string",
+      "required": true,
+      "sensitive": true,
+      "default": ""
+    },
+    "http_url": {
+      "title": "HTTP MCP URL（可选）",
+      "description": "已运行 serve http 时填 http://<host>:<port>/mcp；不填则只用 stdio。",
+      "type": "string",
+      "required": false,
+      "default": "http://127.0.0.1:8732/mcp"
+    },
+    "http_token": {
+      "title": "HTTP Bearer（可选）",
+      "description": "与 JMS_HTTP_TOKEN 相同；仅 http_url 启用时使用。",
+      "type": "string",
+      "required": false,
+      "sensitive": true,
+      "default": ""
+    }
+  }
+}

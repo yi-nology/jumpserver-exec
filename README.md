@@ -259,6 +259,8 @@ main 包** ⇒ 子命令的实现只能在 `cmd/` 下。
 |---|---|
 | [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) | 环境变量、接线、自检、工具速查、故障对照表 |
 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | 构建、发布、迭代流程、常见坑 |
+| [`docs/OCTOP.md`](docs/OCTOP.md) | 接入 Octop：自定义 MCP 连接器（stdio / streamable_http）、skill 插件、私有市场 |
+| [`integrations/README.md`](integrations/README.md) | 接入其它 AI 客户端：ZCode / MiniMax / CodeBuddy / Qoder / WorkBuddy / 豆包工作 + 通用模板 |
 | [`skills/jms-exec-ops/`](skills/jms-exec-ops/) | 给 AI agent 的操作手册 |
 | [`AGENTS.md`](AGENTS.md) | 给 AI 的迭代指南：架构不变量、铁律、验证要求 |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | 怎么参与：跑测试、加工具、提交约定 |

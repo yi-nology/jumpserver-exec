@@ -9,6 +9,17 @@
 
 ### 新增
 
+- **Octop 接入**：新增 `docs/OCTOP.md` 与 `integrations/octop/` —— 自定义 MCP
+  连接器（stdio / streamable_http）、`kind: skill` 插件、私有市场素材，以及用
+  Octop 同款 Python MCP SDK 做的 stdio/HTTP 互操作验证脚本。
+
+- **AI 客户端接入**：新增 `integrations/` 客户端矩阵与 `install.py` / `verify.py` /
+  `build.py` / `test_integrations.py` —— ZCode、MiniMax、CodeBuddy、Qoder 的 MCP
+  配置与插件/技能包，WorkBuddy / 豆包工作的 HTTP 连接器与技能包，以及通用
+  stdio/http 模板。ZCode 本地市场已在本机试装并清理；CodeBuddy 本地市场在隔离的
+  `CODEBUDDY_CONFIG_DIR` + 临时 HOME 下 `add`/`install` 实测通过（环境已清理）。
+  两仓插件与市场均通过 `zcode plugins validate`。
+
 ### 修复
 
 ## [0.18.0] - 2026-12-04

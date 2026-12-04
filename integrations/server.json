@@ -1,0 +1,11 @@
+{
+  "server_name": "jms-exec",
+  "binary_name": "jumpserver-exec",
+  "display_name": "JumpServer 执行面",
+  "description": "经 JumpServer 堡垒机在受管机器上执行命令、传文件；会话全程录像可审计。",
+  "skills": ["jms-exec-ops"],
+  "token_env": "JUMPSERVER_EXEC_TOKEN",
+  "token_key": "JUMPSERVER_EXEC_TOKEN",
+  "probe": {"tool": "jmsx_pool_status", "args": {}},
+  "notes": "工具数由 internal/service/policy/policy_test.go 钉住（19；无 REST 凭据时 18）。本文件只服务集成脚本，不复制那份断言。"
+}

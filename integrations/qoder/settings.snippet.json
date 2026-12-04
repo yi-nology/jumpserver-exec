@@ -1,0 +1,14 @@
+{
+  "_comment": "并进 ~/.qoder/settings.json 的 mcpServers；国内版客户端在 ~/.qoder-cn/settings.json。type 不写默认 stdio，但显式写更稳。",
+  "mcpServers": {
+    "jms-exec": {
+      "type": "stdio",
+      "command": "/absolute/path/to/jumpserver-exec",
+      "args": [],
+      "env": {
+        "JUMPSERVER_URL": "https://jumpserver.example.com",
+        "JUMPSERVER_EXEC_TOKEN": "replace-me"
+      }
+    }
+  }
+}

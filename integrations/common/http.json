@@ -1,0 +1,12 @@
+{
+  "_comment": "通用 streamable HTTP 模板：先设 JMS_HTTP_ADDR + JMS_HTTP_TOKEN 起 serve http；远程客户端只填 URL 与 Bearer。",
+  "mcpServers": {
+    "jms-exec": {
+      "type": "http",
+      "url": "http://127.0.0.1:8732/mcp",
+      "headers": {
+        "Authorization": "Bearer replace-me"
+      }
+    }
+  }
+}
