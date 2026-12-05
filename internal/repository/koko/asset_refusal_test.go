@@ -1,17 +1,19 @@
 package koko
 
-// The false success that a broken asset account produced.
+// The false success that an unreachable asset produced.
 //
-// Measured on a live bastion (2026-12-01): an asset whose account the
-// machine refused answered every command with exit code 0 and the text
-// "new ssh client failed: unable to authenticate". The exit status was
-// koko's own — it returns without sess.Exit when it cannot connect to the
-// asset — so a caller that trusted it recorded a command that never ran as
-// a success, on a machine the bastion never reached.
+// Measured on live bastions (2026-12-01 and 2026-12-05): a broken account
+// answered every command with exit code 0 and "new ssh client failed: unable
+// to authenticate", and a Gateway with its port closed answered with the raw
+// "dial tcp ...: connect: connection refused" (koko's direct branch does not
+// wrap that error). The exit status was koko's own — it returns without
+// sess.Exit when it cannot connect to the asset — so a caller that trusted it
+// recorded a command that never ran as a success, on a machine the bastion
+// never reached.
 //
-// These tests pin the two halves of the fix: the refusal becomes a
-// not_sent failure, and a command whose own output merely starts with the
-// same sentence is NOT refused (the probe asks the asset to say something).
+// These tests pin the two halves of the fix: a connection failure becomes a
+// not_sent failure, and a command whose own output merely LOOKS like one is
+// NOT refused (the probe asks the asset to say something).
 
 import (
 	"context"
@@ -182,7 +184,7 @@ func TestAnAssetConnectFailureIsNotASuccess(t *testing.T) {
 // A command whose own output is exactly koko's sentence (a grep over a koko
 // log, say) is NOT a failure once the asset answers the probe. Refusing it
 // would turn a legitimate answer into an accusation about the asset.
-func TestTheProbeTellsACommandApostropheFromARefusal(t *testing.T) {
+func TestTheProbeTellsACommandsOwnOutputFromAConnectFailure(t *testing.T) {
 	f := newExecSSH(t, func(command string) string {
 		if command == assetProbeCommand {
 			return assetProbeMarker + "\n"
