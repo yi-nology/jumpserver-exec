@@ -318,8 +318,9 @@ jms_command_guard {"command":"rm -rf /data","asset":"192.0.2.71","user":"ai"}
 过滤器还要**作用域对得上**（users / assets / accounts）才算命中。
 
 资产**账号**也要预检：`jmsx_reachable` 回 `reachable=false`，且错误说
-`koko could not reach the asset`，那是**资产连通性或账号凭据/授权**问题
-（命令没跑，`not_sent`）—— 去堡垒机修账号，别重试同一条命令。
+`koko could not reach the asset`，那是**资产连通性或账号凭据/授权**问题。
+投递状态是 `maybe_sent`：命令很可能没跑，但 koko 的 exit 0 证明不了 ——
+去堡垒机修资产/账号，**有副作用的命令先核实再决定是否重放**。
 
 ---
 

@@ -434,3 +434,14 @@ func (m *mergedBuffer) String() string {
 	defer m.mu.Unlock()
 	return m.buf.String()
 }
+
+// Reset empties the buffer for a retried command.
+//
+// It takes the same lock: the first attempt's copies are done by the time a
+// retry is considered (run waits for the session), but the lock is what
+// makes that a property of the type rather than of the caller.
+func (m *mergedBuffer) Reset() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.buf.Reset()
+}

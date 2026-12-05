@@ -132,7 +132,10 @@ func registerPutFileTool(r *reg.Registry, cfg config.Config) {
 			}
 			if _, _, _, err := s.Run(
 				fmt.Sprintf("chmod %s %s", shellx.Quote(args.Mode), shellx.Quote(args.RemotePath)), timeout); err != nil {
-				return render.Failf("uploaded, but chmod failed: %v", err)
+				// The upload itself landed; only the mode did not. Keep the
+				// typed error (delivery state included): the chmod may still
+				// be running, and flattening the text would drop that.
+				return fail(fmt.Errorf("uploaded, but chmod failed: %w", err))
 			}
 			tr.Mode = args.Mode
 		}

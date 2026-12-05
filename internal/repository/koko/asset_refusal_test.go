@@ -11,15 +11,17 @@ package koko
 // recorded a command that never ran as a success, on a machine the bastion
 // never reached.
 //
-// These tests pin the two halves of the fix: a connection failure becomes a
-// not_sent failure, and a command whose own output merely LOOKS like one is
-// NOT refused (the probe asks the asset to say something).
+// These tests pin the two halves of the fix: a connection failure becomes an
+// error whose delivery state is maybe_sent (koko's exit 0 cannot prove the
+// command did not run), and a command whose own output merely LOOKS like one
+// is NOT refused (the probe asks the asset to say something).
 
 import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
+	"io"
 	"net"
 	"strings"
 	"sync"
@@ -103,6 +105,13 @@ func (f *execSSH) handle(conn net.Conn, cfg *ssh.ServerConfig) {
 				f.commands = append(f.commands, payload.Command)
 				f.mu.Unlock()
 				_ = req.Reply(true, nil)
+				// Drain stdin to EOF BEFORE answering: the client closes
+				// its write side once it has copied the payload (an empty
+				// one for a plain command), so this is deterministic and
+				// keeps the answer from racing the stdin copy. Reading in
+				// a goroutine instead let the answer and the close race,
+				// and under -race the client occasionally saw EOF.
+				_, _ = io.Copy(io.Discard, ch)
 				_, _ = ch.Write([]byte(f.answer(payload.Command)))
 				// Exit status 0 is the lie: koko never ran anything.
 				_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{0}))
@@ -140,8 +149,11 @@ func backendTo(t *testing.T, f *execSSH) *tokenBackend {
 	}
 }
 
-// The measured false success: exit 0 + koko's refusal must become a
-// not_sent failure that names the asset.
+// The measured false success: exit 0 + koko's refusal must become an error
+// that names the asset. The delivery state is maybe_sent, not not_sent: the
+// command left this process and reached koko, and koko's own exit status is
+// what makes "it did not run" unprovable — a command that printed a line
+// looking like a connection error and then lost the asset looks identical.
 func TestAnAssetConnectFailureIsNotASuccess(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -167,8 +179,8 @@ func TestAnAssetConnectFailureIsNotASuccess(t *testing.T) {
 			if !errors.Is(err, ErrAssetUnreachable) {
 				t.Errorf("error %v is not ErrAssetUnreachable", err)
 			}
-			if got := reg.DeliveryOf(err); got != jms.Delivery_not_sent {
-				t.Errorf("delivery = %v, want not_sent (the command never reached the machine)", got)
+			if got := reg.DeliveryOf(err); got != jms.Delivery_maybe_sent {
+				t.Errorf("delivery = %v, want maybe_sent (koko's exit 0 cannot prove the command did not run)", got)
 			}
 			if !strings.Contains(err.Error(), tc.answer) {
 				t.Errorf("the answer lost the bastion's text: %v", err)
@@ -178,6 +190,34 @@ func TestAnAssetConnectFailureIsNotASuccess(t *testing.T) {
 				t.Errorf("commands sent = %q, want the command then the probe", seen)
 			}
 		})
+	}
+}
+
+// When the probe cannot confirm anything, the old false success must not
+// come back: the answer looks like koko's failure, and "nobody said" is not
+// a success either. The state stays maybe_sent and the text says it is
+// unconfirmed.
+func TestAnUnconfirmedConnectFailureIsStillNotASuccess(t *testing.T) {
+	f := newExecSSH(t, func(command string) string {
+		if command == assetProbeCommand {
+			return "something else entirely\n"
+		}
+		return "dial tcp 10.0.0.1:22: connect: connection refused"
+	})
+	tb := backendTo(t, f)
+
+	out, code, _, err := tb.Exec("hostname", 5*time.Second)
+	if err == nil {
+		t.Fatalf("an unconfirmed failure came back as success: out=%q code=%d", out, code)
+	}
+	if !errors.Is(err, ErrAssetUnreachable) {
+		t.Errorf("error %v is not ErrAssetUnreachable", err)
+	}
+	if got := reg.DeliveryOf(err); got != jms.Delivery_maybe_sent {
+		t.Errorf("delivery = %v, want maybe_sent", got)
+	}
+	if !strings.Contains(err.Error(), "could not confirm") {
+		t.Errorf("the answer does not say the probe was inconclusive: %v", err)
 	}
 }
 
@@ -205,9 +245,31 @@ func TestTheProbeTellsACommandsOwnOutputFromAConnectFailure(t *testing.T) {
 	}
 }
 
-// The single-line shape is what keeps ordinary command output out of the
-// probe path.
-func TestOnlyASingleFailureLineIsSuspect(t *testing.T) {
+// The byte-write PRIMITIVE must not trust its callers to have run a text
+// command first: a future caller that writes first would otherwise get a
+// silent success on an unreachable asset (the tool paths happen to run
+// readlink/mkdir before writing, which is why this was latent).
+func TestAByteWriteToAnUnreachableAssetIsNotASuccess(t *testing.T) {
+	f := newExecSSH(t, func(string) string {
+		return "dial tcp 10.0.0.9:22: connect: connection refused"
+	})
+	tb := backendTo(t, f)
+
+	err := tb.PutBytes("/tmp/jmsx-write-test", []byte("data"), 5*time.Second)
+	if err == nil {
+		t.Fatal("the write came back as success although koko never reached the asset")
+	}
+	if !errors.Is(err, ErrAssetUnreachable) {
+		t.Errorf("error %v is not ErrAssetUnreachable", err)
+	}
+	if got := reg.DeliveryOf(err); got != jms.Delivery_maybe_sent {
+		t.Errorf("delivery = %v, want maybe_sent", got)
+	}
+}
+
+// The line-start shape is what keeps ordinary command output out of the
+// probe path: quoting the words mid-line is the command's own result.
+func TestOnlyAKokoFailureLineIsSuspect(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		out  string
@@ -216,7 +278,9 @@ func TestOnlyASingleFailureLineIsSuspect(t *testing.T) {
 		{"koko's one line", "new ssh client failed: unable to authenticate", true},
 		{"trailing newline", "new ssh client failed: unable to authenticate\n", true},
 		{"a direct dial error", "dial tcp 10.10.10.249:22: connect: connection refused", true},
-		{"a log line among others", "line one\nnew ssh client failed: unable to authenticate\nline two", false},
+		{"a read error", "read tcp 10.0.0.1:52344->10.0.0.2:22: i/o timeout", true},
+		{"a quoted phrase mid-line", "warning: dial tcp failed earlier", false},
+		{"a grep result among others", "line one\nnew ssh client failed: unable to authenticate\nline two", false},
 		{"empty", "", false},
 		{"a normal hostname", "node-031", false},
 		{"an unrelated failure", "permission denied", false},

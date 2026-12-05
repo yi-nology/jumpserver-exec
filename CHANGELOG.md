@@ -22,10 +22,12 @@
   exit 0 收尾（它没有调用 `sess.Exit`），过去会被记成成功、命令根本没在那台
   机器上跑过。实测有两种文案：代理资产的 `new ssh client failed: …` 与直连资产
   裸的 `dial tcp …: connect: connection refused`（koko 直连分支不包前缀）。
-  令牌后端现在按连接失败类文案识别，先发 `echo JMSX_ASSET_ALIVE` 探针消歧
-  （命令自身的输出恰好长得像错误时不会误判），确认后按 `not_sent` 报错并指出是
-  **资产连通性或账号凭据/授权**问题。`jmsx_reachable` 因此不再对这类资产给假
-  绿灯；`jmsx_put_file` / `jmsx_get_file` 的传输路径同样识别。
+  令牌后端现在按 koko 错误的**行首**特征识别（`grep` 里引用同词不会误判），再发
+  `echo JMSX_ASSET_ALIVE` 探针消歧（命令自身输出恰好长得像错误、或探针无法确认时
+  也不会把结果说成成功）。投递状态是 `maybe_sent` 而不是 `not_sent`：命令已到
+  koko，且那个 exit 0 是 koko 的、无法证明命令没跑 —— 有副作用的命令不要盲目
+  重放，先核实。`jmsx_reachable` 因此不再对这类资产给假绿灯；`jmsx_put_file` /
+  `jmsx_get_file` / `jmsx_relay` 的写入路径同样识别。
 
 ## [0.18.1] - 2026-12-04
 ### 新增
