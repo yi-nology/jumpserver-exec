@@ -8,6 +8,11 @@
 ### 变更
 
 ### 新增
+
+### 修复
+
+## [0.18.2] - 2026-12-05
+### 新增
 - **`jmsx_inventory` 支持 `connectivity` 过滤**：按堡垒机上次连通性检查的状态筛
   （`ok` / `err` / `-`），与 `platform` / `search` 同一套语义。`connectivity=ok`
   是 sweep 前最实用的短名单；⚠️ 状态只反映**上次检查**，要现场结论用
@@ -28,7 +33,6 @@
   koko，且那个 exit 0 是 koko 的、无法证明命令没跑 —— 有副作用的命令不要盲目
   重放，先核实。`jmsx_reachable` 因此不再对这类资产给假绿灯；`jmsx_put_file` /
   `jmsx_get_file` / `jmsx_relay` 的写入路径同样识别。
-
 ## [0.18.1] - 2026-12-04
 ### 新增
 - **Octop 接入**：新增 `docs/OCTOP.md` 与 `integrations/octop/` —— 自定义 MCP
