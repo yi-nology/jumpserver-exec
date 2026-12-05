@@ -268,3 +268,36 @@ func TestTheKeyIsTheResolvedAssetNotTheSpelling(t *testing.T) {
 		t.Errorf("unexpected key %q", got)
 	}
 }
+
+// Holds is how a PLAN learns which hosts are cheaper to visit, so it has
+// to answer for the account the session WOULD USE — the resolved login —
+// not for the spelling the caller passed. With no account named, the pool
+// key is the resolved login (get resolves it before keying), and a Holds
+// keyed on the raw argument answered false for every host: a repeat
+// sweep's plan claimed zero pooled hosts even though it had just opened
+// all of them.
+func TestHoldsMatchesTheAccountTheSessionWouldUse(t *testing.T) {
+	var dials int32
+	p := fakePool(time.Minute, &dials)
+	cfg := Config{API: fakeAPI(t)}
+	ctx := context.Background()
+
+	if p.Holds(ctx, cfg, "host-1", "") {
+		t.Error("an empty pool holds host-1")
+	}
+	if _, _, err := p.get(ctx, cfg, "host-1", "", time.Second); err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if !p.Holds(ctx, cfg, "host-1", "") {
+		t.Error("the pool holds host-1, but Holds with no account named said no")
+	}
+	if !p.Holds(ctx, cfg, "host-1", "opsuser") {
+		t.Error("the pool holds host-1 as opsuser, but Holds by username said no")
+	}
+	if p.Holds(ctx, cfg, "host-a", "") {
+		t.Error("host-a was never opened, but Holds said yes")
+	}
+	if p.Holds(ctx, cfg, "host-1", "another") {
+		t.Error("Holds says yes for an account the pool does not hold")
+	}
+}

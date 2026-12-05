@@ -146,6 +146,9 @@ jmsx_exec_multi {"assets":["node-031","rpi4-011","dnsbox1","node27"],
 - 某台连不上**不会中断整批**，它会被报成 failed。
 - `stop_on_error=true` 时不再派发新主机，已派发的跑完，未派发的标 `skipped`。
 
+要先挑「最近连得通」的机器：`jmsx_inventory {"connectivity":"ok"}`（也收
+`err` / `-`；这是堡垒机**上次检查**的状态，要现场结论用 `jmsx_reachable`）。
+
 ⚠️ `jms_job_run` 也能批量下发，但 **v5 的 API 不返回 job 的执行输出**，
 要每台的输出就必须用 `jmsx_exec_multi`。
 
@@ -313,6 +316,10 @@ jms_command_guard {"command":"rm -rf /data","asset":"192.0.2.71","user":"ai"}
 匹配规则跟堡垒机一致：`type=command` 的命令组按**独立词**匹配
 （`rm` 命中 `rm -rf` 和 `sudo rm`，**不**命中 `rmdir`），`type=regex` 走正则。
 过滤器还要**作用域对得上**（users / assets / accounts）才算命中。
+
+资产**账号**也要预检：`jmsx_reachable` 回 `reachable=false`，且错误说
+`koko could not reach the asset`，那是**资产连通性或账号凭据/授权**问题
+（命令没跑，`not_sent`）—— 去堡垒机修账号，别重试同一条命令。
 
 ---
 

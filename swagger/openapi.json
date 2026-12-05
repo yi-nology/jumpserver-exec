@@ -452,6 +452,10 @@
             "type": "string",
             "description": "filter by platform, e.g. Linux, Gateway, Kubernetes"
           },
+          "connectivity": {
+            "type": "string",
+            "description": "only assets whose last connectivity check has this state: ok, err, or - (never checked)"
+          },
           "search": {
             "type": "string",
             "description": "substring match on name or address"
@@ -4162,7 +4166,7 @@
     },
     "/api/v1/tools/jmsx_inventory/invoke": {
       "post": {
-        "description": "[risk: read] List assets known to JumpServer with address, platform and connectivity. Use this to discover the exact asset name before calling jmsx_exec. It is the execution plane's view of the same assets the management plane's jms_assets_list lists.",
+        "description": "[risk: read] List assets known to JumpServer with address, platform and connectivity. Use this to discover the exact asset name before calling jmsx_exec. It is the execution plane's view of the same assets the management plane's jms_assets_list lists. Filter with platform / connectivity / search: connectivity=ok keeps the assets the bastion last reached, which is the useful shortlist before a sweep (the state is only as fresh as the last check — jmsx_reachable tests one for real).",
         "operationId": "invoke_jmsx_inventory",
         "requestBody": {
           "content": {

@@ -28,6 +28,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -432,11 +433,49 @@ func (p *Pool) Holds(ctx context.Context, cfg Config, asset, account string) boo
 	if err != nil {
 		return false
 	}
-	key := poolKey(ref.ID, account)
+	// Does the pool hold ANY connection for this machine? If not, the
+	// answer is no without asking the bastion for the account list: a
+	// plan over machines this process has never visited is the common
+	// case, and it must not turn into one account listing per host just
+	// to learn that nothing is pooled.
+	if !p.holdsAsset(ref.ID) {
+		return false
+	}
+	// The key names the account the session WOULD RUN AS, not the one the
+	// caller typed. get() resolves the account before keying for exactly
+	// this reason — so a Holds that keyed on the raw argument never
+	// matched when the caller named no account at all ("asset|" against
+	// "asset|opsuser") and every plan reported zero pooled hosts even
+	// after a sweep had just opened every connection.
+	acct, err := pickAccount(ctx, cfg, ref.ID, account)
+	if err != nil {
+		// An unnamed account that cannot be resolved will fail the real
+		// session too; a plan must not claim a connection it could not
+		// have used.
+		return false
+	}
+	key := poolKey(ref.ID, acct.Username)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	c, ok := p.conns[key]
 	return ok && !c.broken.Load()
+}
+
+// holdsAsset says whether the pool holds any connection for the asset,
+// whatever account it runs as.
+//
+// It exists so Holds can answer "no" without the account listing: the map
+// lookup is free, an API round trip is not, and the answer is the same.
+func (p *Pool) holdsAsset(assetID string) bool {
+	prefix := assetID + "|"
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for key := range p.conns {
+		if strings.HasPrefix(key, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // Entry is one connection in the pool, as the status report sees it.

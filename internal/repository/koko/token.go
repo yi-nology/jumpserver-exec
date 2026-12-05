@@ -66,6 +66,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"time"
 
@@ -334,6 +335,124 @@ var errPossiblyDelivered = &deliveryError{
 // out costs ten seconds.
 var ErrNoAccountOnAsset = errors.New("no usable account on the asset")
 
+// ErrAssetUnreachable says koko could not open a session to the ASSET.
+//
+// It is separate from ErrNoAccountOnAsset: that one says there is no account
+// to try, this one says koko tried and the machine (or the account) refused.
+// Both are asset problems — the terminal knows no better — but the operator
+// fixes them in different places.
+var ErrAssetUnreachable = errors.New("koko could not reach the asset")
+
+// The shapes koko's asset-connection failure takes on the session channel.
+//
+// ⚠️ Why this needs detecting at all: when koko cannot connect to the asset
+// it writes the error to the session and RETURNS without calling sess.Exit
+// (jumpserver/koko pkg/handler/server_ssh.go). The exec channel therefore
+// closes with exit status 0 — koko's own status, not the command's — and a
+// caller that trusted it reported "exit 0" for a command no machine ever
+// ran. Two measured examples on live bastions:
+//
+//   - "new ssh client failed: unable to authenticate" (koko wraps a proxied
+//     asset's handshake error: pkg/srvconn/ssh.go ErrSSHClient);
+//   - "dial tcp 10.10.10.249:22: connect: connection refused" (a DIRECT
+//     asset's dial error is returned raw — srvconn's non-gateway branch
+//     does `return nil, err` with no wrapper).
+//
+// So the detector is the network-failure vocabulary, not one sentence. The
+// probe below is what keeps it honest: a command whose own output merely
+// LOOKS like an error (a connectivity script, a grep over koko's log) gets
+// the probe too, and a healthy asset answers it with the marker — the
+// original answer then stands.
+var assetConnectFailureSigns = []string{
+	"new ssh client failed",
+	"gateway dial addr failed",
+	"dial tcp",
+	"ssh: handshake failed",
+	"unable to authenticate",
+	"i/o timeout",
+	"no route to host",
+	"connection refused",
+	"connection reset by peer",
+}
+
+// assetProbeMarker and assetProbeCommand are the disambiguation: a command
+// whose own output merely looks like a connection error must not be refused.
+// A machine that is reachable answers the probe with this marker; an
+// unreachable one answers with the failure again.
+const (
+	assetProbeMarker  = "JMSX_ASSET_ALIVE"
+	assetProbeCommand = "echo " + assetProbeMarker
+)
+
+// assetProbeBudget bounds the disambiguation probe. The command itself is
+// trivial; the bound is there so a wedged asset cannot turn one response
+// into a second full-timeout wait.
+const assetProbeBudget = 10 * time.Second
+
+// looksLikeAssetConnectFailure says whether a command's whole answer is one
+// of koko's asset-connection failures.
+//
+// It requires the answer to be ONE short line: koko writes the error with
+// no command output around it, while a real command that merely mentions
+// the same words usually carries other lines. The single-line test keeps
+// the common cases out of the probe; the probe settles the rest.
+func looksLikeAssetConnectFailure(out string) bool {
+	line := strings.TrimSpace(out)
+	if line == "" || strings.Contains(line, "\n") || len(line) > 2048 {
+		return false
+	}
+	for _, sign := range assetConnectFailureSigns {
+		if strings.Contains(line, sign) {
+			return true
+		}
+	}
+	return false
+}
+
+// confirmAssetUnreachable asks the asset to say something. It returns the
+// failure text and true only when the probe comes back with a
+// connection-failure answer of its own. A healthy machine prints the
+// marker, and the original answer stands as the command's own output; any
+// other probe outcome (a broken connection, a timeout, an unparsable
+// answer) is not evidence about the ASSET and leaves the original answer
+// alone.
+func (t *tokenBackend) confirmAssetUnreachable(timeout time.Duration) (string, bool) {
+	budget := timeout
+	if budget <= 0 || budget > assetProbeBudget {
+		budget = assetProbeBudget
+	}
+	out := &mergedBuffer{}
+	code, err := t.run(assetProbeCommand, nil, out, out, budget)
+	if err != nil {
+		// The probe did not complete — a broken connection, a timeout.
+		// That is not evidence about the asset, so it must not become an
+		// accusation; the original answer is returned unchanged.
+		return "", false
+	}
+	probe := out.String()
+	if code == 0 && strings.Contains(probe, assetProbeMarker) {
+		return "", false
+	}
+	if looksLikeAssetConnectFailure(probe) {
+		return strings.TrimSpace(probe), true
+	}
+	return "", false
+}
+
+// assetUnreachableError is the failure a connection-refused answer really is.
+//
+// The delivery state is not_sent: koko never handed the command to the
+// machine. That is what makes a retry safe, and it is also why this error
+// does NOT carry errNotDelivered — Exec reacts to that sentinel by
+// reconnecting and sending the command again, which cannot help when the
+// asset itself is what is unreachable.
+func assetUnreachableError(asset, observed string) error {
+	return notSent(fmt.Errorf("%w: the bastion answered %q. The command never "+
+		"reached %s — this is an ASSET connectivity/credential problem, not a command "+
+		"failure; fix the asset (or its account) in JumpServer, then retrying is safe",
+		ErrAssetUnreachable, observed, asset))
+}
+
 // runText runs a command and returns its output, with stderr merged into
 // stdout the way the shell's `2>&1` does.
 //
@@ -346,6 +465,11 @@ func (t *tokenBackend) runText(command string, timeout time.Duration) (string, i
 	if err != nil && errors.Is(err, ErrCommandTimeout) {
 		return out.String(), -1, timeoutWithOutput(t.asset, timeout, out.String())
 	}
+	if err == nil && code == 0 && looksLikeAssetConnectFailure(out.String()) {
+		if observed, unreachable := t.confirmAssetUnreachable(timeout); unreachable {
+			return out.String(), -1, assetUnreachableError(t.asset, observed)
+		}
+	}
 	return out.String(), code, err
 }
 
@@ -356,6 +480,20 @@ func (t *tokenBackend) runText(command string, timeout time.Duration) (string, i
 func (t *tokenBackend) runBinary(command string, timeout time.Duration) ([]byte, int, error) {
 	var stdout, stderr bytes.Buffer
 	code, err := t.run(command, nil, &stdout, &stderr, timeout)
+	// A transfer on a broken asset gets koko's refusal as the "file" — the
+	// same false success in the worse direction. Only a SMALL stream can be
+	// the message (the refusal is one short line); a real payload that big
+	// is left alone rather than scanned as text. stderr is checked too,
+	// because which stream koko uses is not part of its contract.
+	suspect := stdout.Len() <= 4096 && looksLikeAssetConnectFailure(stdout.String())
+	if !suspect && stderr.Len() <= 4096 && looksLikeAssetConnectFailure(stderr.String()) {
+		suspect = true
+	}
+	if err == nil && code == 0 && suspect {
+		if observed, unreachable := t.confirmAssetUnreachable(timeout); unreachable {
+			return nil, -1, assetUnreachableError(t.asset, observed)
+		}
+	}
 	return stdout.Bytes(), code, err
 }
 

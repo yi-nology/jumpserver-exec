@@ -23,12 +23,17 @@ import (
 // agent that asked one server must not have to learn a second spelling.
 func RegisterInventoryTools(r *reg.Registry, c *jmsapi.Client) {
 	type invArgs struct {
-		Platform string `json:"platform,omitempty" jsonschema:"filter by platform, e.g. Linux, Gateway, Kubernetes"`
-		Search   string `json:"search,omitempty" jsonschema:"substring match on name or address"`
+		Platform     string `json:"platform,omitempty" jsonschema:"filter by platform, e.g. Linux, Gateway, Kubernetes"`
+		Connectivity string `json:"connectivity,omitempty" jsonschema:"only assets whose last connectivity check has this state: ok, err, or - (never checked)"`
+		Search       string `json:"search,omitempty" jsonschema:"substring match on name or address"`
 	}
 	reg.Add(r, &mcp.Tool{
-		Name:         "jmsx_inventory",
-		Description:  "List assets known to JumpServer with address, platform and connectivity. Use this to discover the exact asset name before calling jmsx_exec. It is the execution plane's view of the same assets the management plane's jms_assets_list lists.",
+		Name: "jmsx_inventory",
+		Description: "List assets known to JumpServer with address, platform and connectivity. Use this to discover " +
+			"the exact asset name before calling jmsx_exec. It is the execution plane's view of the same assets " +
+			"the management plane's jms_assets_list lists. Filter with platform / connectivity / search: " +
+			"connectivity=ok keeps the assets the bastion last reached, which is the useful shortlist before a " +
+			"sweep (the state is only as fresh as the last check — jmsx_reachable tests one for real).",
 		OutputSchema: render.Schema[render.ListOf[jms.AssetSummary]]()}, func(ctx context.Context, _ *mcp.CallToolRequest, args invArgs) (*mcp.CallToolResult, any, error) {
 		var raw json.RawMessage
 		if err := c.GetQuery(ctx, jmsapi.ResAssets, url.Values{"page_size": {"500"}}, &raw); err != nil {
@@ -56,6 +61,13 @@ func RegisterInventoryTools(r *reg.Registry, c *jmsapi.Client) {
 			Keep: func(a map[string]any) bool {
 				if args.Platform != "" &&
 					!strings.EqualFold(fmt.Sprint(jmsapi.Nested(a, "platform", "name")), args.Platform) {
+					return false
+				}
+				// Connectivity is a labelled field: its VALUE is the state
+				// (ok / err / -), and Label reads that value — Display would
+				// read the human wording, which is a different thing.
+				if args.Connectivity != "" &&
+					!strings.EqualFold(jmsapi.Label(a, "connectivity"), args.Connectivity) {
 					return false
 				}
 				if args.Search != "" {

@@ -8,8 +8,24 @@
 ### 变更
 
 ### 新增
+- **`jmsx_inventory` 支持 `connectivity` 过滤**：按堡垒机上次连通性检查的状态筛
+  （`ok` / `err` / `-`），与 `platform` / `search` 同一套语义。`connectivity=ok`
+  是 sweep 前最实用的短名单；⚠️ 状态只反映**上次检查**，要现场结论用
+  `jmsx_reachable`。
 
 ### 修复
+- **演练的 `pooled_hosts` 不再恒为 0**：`Pool.Holds` 现在与会话用同一个账号
+  解析来拼池 key —— 此前用调用方原样传入的 `account`，不传时是空串，与池里的
+  `资产ID|登录名` 永不匹配，于是刚跑完一轮 sweep、演练仍说「0 台已连接」。
+  池里根本没有该资产时直接答 false，不会为了这个答案逐台拉账号清单。
+- **资产连不上不再报 `exit 0` 假成功**：koko 连不上资产时把错误写进会话并以
+  exit 0 收尾（它没有调用 `sess.Exit`），过去会被记成成功、命令根本没在那台
+  机器上跑过。实测有两种文案：代理资产的 `new ssh client failed: …` 与直连资产
+  裸的 `dial tcp …: connect: connection refused`（koko 直连分支不包前缀）。
+  令牌后端现在按连接失败类文案识别，先发 `echo JMSX_ASSET_ALIVE` 探针消歧
+  （命令自身的输出恰好长得像错误时不会误判），确认后按 `not_sent` 报错并指出是
+  **资产连通性或账号凭据/授权**问题。`jmsx_reachable` 因此不再对这类资产给假
+  绿灯；`jmsx_put_file` / `jmsx_get_file` 的传输路径同样识别。
 
 ## [0.18.1] - 2026-12-04
 ### 新增
