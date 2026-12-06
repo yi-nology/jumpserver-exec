@@ -6,10 +6,20 @@
 ## [Unreleased]
 
 ### 变更
+- **oekit 依赖矩阵升级到当前 BOM**：pkg v0.71.0 / concurrency v0.43.2 /
+  logx v0.15.0 / network v0.14.2；共用底座抬到 kit v0.15.0。随车吃掉的
+  修复包括 sshx 重连退避与 `retry.SaturatedBackoff` 单源、`DelayHint` 不再
+  叠加客户端抖动、tarx/shellx/pathx/timex 的近期修复。
+- 依赖图随 kit 抬到 bootstrap v0.9.1 / core v0.22.0 / kitex v0.11.1 /
+  metrics v0.4.3（均为间接依赖）。
 
 ### 新增
+- **留痕文件带 append-only 哈希链**（来自 kit v0.15.0）：每行新增
+  `prev_hash`/`hash`，`--doctor` 的 `audit_trail` 检查会验链，断链报
+  `fail` / `broken-chain` 并给出文件与行号。旧的无链文件不报假警。
 
 ### 修复
+- 无工具行为变更；工具数仍是 19（无 REST 凭据时 18）。
 
 ## [0.18.2] - 2026-12-05
 ### 新增
