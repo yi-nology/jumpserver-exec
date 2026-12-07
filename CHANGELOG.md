@@ -6,6 +6,13 @@
 ## [Unreleased]
 
 ### 变更
+
+### 新增
+
+### 修复
+
+## [0.19.0] - 2026-12-07
+### 变更
 - **oekit 依赖矩阵升级到当前 BOM**：pkg v0.71.0 / concurrency v0.43.2 /
   logx v0.15.0 / network v0.14.2；共用底座抬到 kit v0.15.1。随车吃掉的
   修复包括 sshx 重连退避与 `retry.SaturatedBackoff` 单源、`DelayHint` 不再
@@ -28,7 +35,6 @@
   doctor 报 `stopped`；读预算跳过文件报 `warn` 而不是 `ok`；首次打开/
   轮转重开失败后的恢复不再 panic。
 - 无工具行为变更；工具数仍是 19（无 REST 凭据时 18）。
-
 ## [0.18.2] - 2026-12-05
 ### 新增
 - **`jmsx_inventory` 支持 `connectivity` 过滤**：按堡垒机上次连通性检查的状态筛
