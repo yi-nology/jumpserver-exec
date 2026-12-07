@@ -7,18 +7,26 @@
 
 ### 变更
 - **oekit 依赖矩阵升级到当前 BOM**：pkg v0.71.0 / concurrency v0.43.2 /
-  logx v0.15.0 / network v0.14.2；共用底座抬到 kit v0.15.0。随车吃掉的
+  logx v0.15.0 / network v0.14.2；共用底座抬到 kit v0.15.1。随车吃掉的
   修复包括 sshx 重连退避与 `retry.SaturatedBackoff` 单源、`DelayHint` 不再
   叠加客户端抖动、tarx/shellx/pathx/timex 的近期修复。
 - 依赖图随 kit 抬到 bootstrap v0.9.1 / core v0.22.0 / kitex v0.11.1 /
   metrics v0.4.3（均为间接依赖）。
+- **guardx/tools 回落到 kit/mgmt 的同一地板**（v0.23.4 / v0.13.4）：此前
+  exec 单独用 v0.30.0 / v0.17.0，导致两个面的风险分类表与脱敏词表分叉
+  （exec 会把 `public_key` 这类键误掩，且 READ/MODIFY 判定与 mgmt 不一致）。
+  现在三仓用同一套分类器与脱敏。
 
 ### 新增
-- **留痕文件带 append-only 哈希链**（来自 kit v0.15.0）：每行新增
+- **留痕文件带 append-only 哈希链**（来自 kit v0.15.x）：每行新增
   `prev_hash`/`hash`，`--doctor` 的 `audit_trail` 检查会验链，断链报
   `fail` / `broken-chain` 并给出文件与行号。旧的无链文件不报假警。
 
 ### 修复
+- **哈希链修复批**（独立审阅发现，随 kit v0.15.1）：非法 UTF-8 先归一再
+  算哈希；末行半写只在文件新鲜时豁免；轮转失败写 `.stopped` 标记让
+  doctor 报 `stopped`；读预算跳过文件报 `warn` 而不是 `ok`；首次打开/
+  轮转重开失败后的恢复不再 panic。
 - 无工具行为变更；工具数仍是 19（无 REST 凭据时 18）。
 
 ## [0.18.2] - 2026-12-05

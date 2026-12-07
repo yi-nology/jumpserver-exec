@@ -355,12 +355,17 @@ github.com/niemeyer/pretty v0.0.0-20200227124842-a10e7caefd8e h1:fD57ERR4JtEqsWb
 github.com/niemeyer/pretty v0.0.0-20200227124842-a10e7caefd8e/go.mod h1:zD1mROLANZcx1PVRCS0qkT7pwLkGfwJo4zjcN/Tysno=
 github.com/nikolalohinski/gonja v1.5.3 h1:GsA+EEaZDZPGJ8JtpeGN78jidhOlxeJROpqMT9fTj9c=
 github.com/nikolalohinski/gonja v1.5.3/go.mod h1:RmjwxNiXAEqcq1HeK5SSMmqFJvKOfTfXhkJv6YBtPa4=
+github.com/oagentkit/guardx v0.23.4 h1:d252lhi/1Z0NnnV2PuuiM80t4l+0NbW10bCbucITqBY=
+github.com/oagentkit/guardx v0.23.4/go.mod h1:2RItsAW+DAHqWCrb1XnMJcn2f/yrj7i+sdP8/m6UrSo=
 github.com/oagentkit/guardx v0.28.0 h1:+7aKnaJ4HqZLqSMd5QfgI5bTbWy3QYpgPQ1tkIpysQs=
 github.com/oagentkit/guardx v0.28.0/go.mod h1:OzgOOEn1E7MsoRhtywx2d9WhzEYxzK/o2px+EpBXnUg=
 github.com/oagentkit/guardx v0.30.0 h1:qRP488xwQ9IBruUgHVr8ogqG4zp7iAQlMwMe87vbp+c=
 github.com/oagentkit/guardx v0.30.0/go.mod h1:qWTUIglBIT4ENUzNas8VjUpv0BwOYxYqklOaxbnp1WY=
+github.com/oagentkit/textx v0.10.3 h1:EKG/w8SlWNpNHtQ4+hfasPPd9TqItQSsEJ7zH8coyKc=
 github.com/oagentkit/textx v0.12.0 h1:ZYHicFv6zwE1X3K1jzvXPWxx763qpZaFvKTaRrzndug=
 github.com/oagentkit/textx v0.12.0/go.mod h1:nWJ0r8+OfNBhy877JtjWbtbIFYmGcrNXffpZSX9qvLI=
+github.com/oagentkit/tools v0.13.4 h1:xYdbZMPolz0G+49f5iCBqyEbZfyU+mVa1pDNcR8H5vc=
+github.com/oagentkit/tools v0.13.4/go.mod h1:XRWL1G6dBN9qc+HaNXjrWmiFWE5X0SSbJQ//ZqglKCM=
 github.com/oagentkit/tools v0.15.0 h1:pxpRcD7ceoohujRwwXVH1Kngj7J4XpmixbB8RnzgBVw=
 github.com/oagentkit/tools v0.15.0/go.mod h1:0X7yjSliQSdNE7gM1p2q5QKlL63HjdaD2PHM9qRawqU=
 github.com/oagentkit/tools v0.17.0 h1:OHDC6RXwyOFtBPiHpN9tINGiTFemitvw1TbD8hFe2r8=
@@ -521,6 +526,8 @@ github.com/yi-nology/jumpserver-kit v0.14.0 h1:7nF5rUiiArcPCanAhK0nqawn7LSHqt4Vr
 github.com/yi-nology/jumpserver-kit v0.14.0/go.mod h1:+W1R0B4+ydoUE7mBVylxO/I6t+vEV+SCr8OiA3piFyc=
 github.com/yi-nology/jumpserver-kit v0.15.0 h1:2q6xYGMvtI+A747B5hh/ByJVxpLDv2GJYb+ClncYI8Q=
 github.com/yi-nology/jumpserver-kit v0.15.0/go.mod h1:x0GKwy67hMnMo0caPOVGAH+1YdHFlLZDg1pR/EzADfU=
+github.com/yi-nology/jumpserver-kit v0.15.1 h1:wkgc6PwzCH475vP4scuEkDN72fAghUkJysHHL9OVDIM=
+github.com/yi-nology/jumpserver-kit v0.15.1/go.mod h1:x0GKwy67hMnMo0caPOVGAH+1YdHFlLZDg1pR/EzADfU=
 github.com/yosida95/uritemplate/v3 v3.0.2 h1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=
 github.com/yosida95/uritemplate/v3 v3.0.2/go.mod h1:ILOh0sOhIJR3+L/8afwt/kE++YT040gmv5BQTMR2HP4=
 github.com/yuin/goldmark v1.1.27/go.mod h1:3hX8gzYuyVAZsxl0MRgGTJEmQBFcNTphYh9decYSb74=

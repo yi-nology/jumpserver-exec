@@ -17,7 +17,7 @@ require (
 	github.com/oekit/logx v0.15.0
 	github.com/oekit/network v0.14.2
 	github.com/oekit/pkg v0.71.0
-	github.com/yi-nology/jumpserver-kit v0.15.0
+	github.com/yi-nology/jumpserver-kit v0.15.1
 	golang.org/x/crypto v0.59.0
 )
 
@@ -76,8 +76,8 @@ require (
 	github.com/modern-go/reflect2 v1.0.2 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/nacos-group/nacos-sdk-go/v2 v2.3.6 // indirect
-	github.com/oagentkit/guardx v0.30.0 // indirect
-	github.com/oagentkit/tools v0.17.0 // indirect
+	github.com/oagentkit/guardx v0.23.4 // indirect
+	github.com/oagentkit/tools v0.13.4 // indirect
 	github.com/oekit/bootstrap v0.9.1 // indirect
 	github.com/oekit/core v0.22.0 // indirect
 	github.com/oekit/kitex v0.11.1 // indirect
