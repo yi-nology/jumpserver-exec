@@ -6,6 +6,15 @@
 ## [Unreleased]
 
 ### 变更
+
+### 新增
+
+### 修复
+
+### 已知缺口
+
+## [0.20.0] - 2026-12-09
+### 变更
 - **oekit 地板抬到当前 latest**：`pkg` v0.71.0→v0.74.1、`concurrency`
   v0.43.2→v0.44.1、`network` v0.14.2→v0.15.0；间接依赖随底座抬到 `core` v0.23.0 /
   `kitex` v0.11.2 / `registry` v0.11.4。`script/restore-go-modcache.sh` 同步
@@ -36,8 +45,6 @@
   **新增需要 confirm 的命令数 = 0**；`kubectl delete pod` / `apply --prune` 仍判
   DANGEROUS，与 `k8s-kubectl.md` 一致。两页已补上回查结论。
 
-### 修复
-
 ### 已知缺口
 - **`jmsx_bg_start` 的 marker 名不带任务身份**（本轮只登记，**未改协议**）：四个 marker
   由 `path` 直接派生（`<path>.rc` / `.pid` / `.started` / `.cancelled`，唯一写者是
@@ -49,7 +56,6 @@
   正是为了防「在飞旧任务的迟到写回」。建议修法：marker 名加一个启动时刻的任务身份
   （nonce），或 Start 时发现同一路径的 `.pid` 仍存活就拒绝启动 —— 两者都动了协议与
   并发语义，须独立审阅后再做。
-
 ## [0.19.0] - 2026-12-07
 ### 变更
 - **oekit 依赖矩阵升级到当前 BOM**：pkg v0.71.0 / concurrency v0.43.2 /
