@@ -209,11 +209,15 @@ func TestTheVersionDoesNotLeaveTheProtocolLayer(t *testing.T) {
 
 // TestTheDependenciesArePinned 让依赖的接线保持同步。
 //
-// ⚠️ 底座 kit 还没发布 ⇒ 本仓还没有 go.sum（依赖的内容哈希由**不入库**的
-// go.work.sum 顶着），底座本身也不在 module cache 里（它由工作集提供，
-// 恢复脚本的 in_workspace 正是为此）⇒ 「每个依赖都被 go.sum 钉住、都
-// 已经在 cache 里解包」这件事现在**没有可判的对象**：不是它不成立，
-// 而是它还没成立到能判。
+// ⚠️ 这条守卫**现在真的在跑**：本仓有 go.sum，底座 kit v0.15.1 也已发布
+// ⇒ 「每个依赖都被 go.sum 钉住、都列在恢复脚本里、都已经在 cache 里解包」
+// 都有可判的对象（实测 PASS，不是 SKIP）。
+//
+// ⚠️ 下面那段「没有 go.sum 就跳过」是**兜底**，不是现状：它只在底座还没
+// 发布、依赖的内容哈希只能由**不入库**的 go.work.sum 顶着时才走到（那种
+// 状态下底座由工作集提供、不在 module cache 里，恢复脚本的 in_workspace
+// 正是为此，而「被钉住」这件事没有可判的对象）。别把这段兜底的存在读成
+// 「守卫没在跑」。
 //
 // ⚠️ 跳过 ≠ 通过：JMS_REQUIRE_PUBLISHED=1 ⇒ 这里**失败**而不是跳过。
 func TestTheDependenciesArePinned(t *testing.T) {

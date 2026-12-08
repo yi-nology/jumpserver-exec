@@ -6,10 +6,49 @@
 ## [Unreleased]
 
 ### 变更
+- **oekit 地板抬到当前 latest**：`pkg` v0.71.0→v0.74.1、`concurrency`
+  v0.43.2→v0.44.1、`network` v0.14.2→v0.15.0；间接依赖随底座抬到 `core` v0.23.0 /
+  `kitex` v0.11.2 / `registry` v0.11.4。`script/restore-go-modcache.sh` 同步
+  （`TestTheDependenciesArePinned` 双向核对）。
+  ⚠️ `oagentkit/guardx` v0.23.4 / `tools` v0.13.4 **保持钉住**：tools 自 v0.14.0 起
+  `require guardx v0.24.0+`，两者绑死；而 guardx v0.24–v0.30 的 logredact 收编裸
+  `keys?`，会掩掉 `public_key` / `key_id` 这类本仓故意不掩的键名 —— 0.19.0 刚把
+  三仓地板对齐过一次，单仓抬会再引入一次分叉。
+- **底座抬到 kit v0.16.0**，吃到两个安全修复：
+  - `risk` 的**判定缺席不再免确认**：解析器拒绝（`rm -rf /x; (` / `if then fi` /
+    未闭合引号）、裸重定向写设备（`> /dev/sda`）此前都归 `UNKNOWN` 而确认门只认
+    `DANGEROUS` ⇒ 不带 confirm 就跑；现在全部 fail closed。**动态载荷**
+    （`eval "$X"`、`bash -c "$(cat …)"`）也因递归解析失败落进同一条分支，由
+    MODIFY 变 DANGEROUS。⚠️ 递归预算那条分支实际只被**不带引号的 `eval` 串接**吃到
+    （7 层起，`eval … eval ls` 这类良性命令也会要确认）；剥壳链不吃预算，带引号的
+    `bash -c` 嵌套在第 2 层就退化成 MODIFY（内层文本带着引号被当成一个词）。
+    仍免确认的旁路家族（动态命令名 / `cp`·`mv`·`install` 写设备 / 动态重定向目标 /
+    `printf … | sh` / `perl -e 'system(…)'`）见 kit CHANGELOG 的「已知缺口登记」。
+  - **凭据参数守卫改问脱敏器本身**（不再问自持词表）：上游一旦扩词表，留痕静默停止
+    记录参数这件事会被守卫当场抓到。
+- 调试残留：`internal/repository/koko/debug_probe.go.txt` 移到 `docs/`（空占位
+  `debug_probe.go` 删除，全仓无符号引用），`skills/jms-exec-ops/references/koko-tui.md`
+  里那条**入库**的路径引用同步跟着改。`debug_spaces.*` 按 AGENTS.md §2.7 的授权原样保留。
 
 ### 新增
+- **skills 两页按自己写的「分类器升级后回查本页」做了回查**（kit v0.16.0，2026-12-09）：
+  `health-check.md` 10 条 + `connectivity.md` 8 条 + `k8s-kubectl.md` 4 条逐条重判，
+  **新增需要 confirm 的命令数 = 0**；`kubectl delete pod` / `apply --prune` 仍判
+  DANGEROUS，与 `k8s-kubectl.md` 一致。两页已补上回查结论。
 
 ### 修复
+
+### 已知缺口
+- **`jmsx_bg_start` 的 marker 名不带任务身份**（本轮只登记，**未改协议**）：四个 marker
+  由 `path` 直接派生（`<path>.rc` / `.pid` / `.started` / `.cancelled`，唯一写者是
+  `biz/handler/bg.go` 的 `bgStartCommand`），Start 时刻只用 `rm -f` 清掉**已落盘**的残留。
+  ⇒ 调用方**显式传 `path` 且复用同一路径、而前一个任务仍在飞**时，旧 wrapper 的
+  `echo $? > <path>.rc` 可能在新任务启动之后**迟到写回**，`jmsx_bg_check` 会把旧任务的
+  退出码读成新任务的。**默认路径不受影响**（`/tmp/jmsx-bg-<UnixNano>.log`，从不复用）。
+  上游参照：`oagentkit/tools` 的 `bgjob`（tools#161）把**任务身份写进 marker 文件名**，
+  正是为了防「在飞旧任务的迟到写回」。建议修法：marker 名加一个启动时刻的任务身份
+  （nonce），或 Start 时发现同一路径的 `.pid` 仍存活就拒绝启动 —— 两者都动了协议与
+  并发语义，须独立审阅后再做。
 
 ## [0.19.0] - 2026-12-07
 ### 变更

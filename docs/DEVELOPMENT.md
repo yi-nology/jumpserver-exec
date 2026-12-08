@@ -9,7 +9,7 @@
 - Go **1.26+**
 - `./script/build.sh` 会跑 `go test ./...`，**不需要**真堡垒机
   （打真堡垒机的那部分由环境变量 gate 住，不设就 skip）
-- ⚠️ 本仓 `require github.com/yi-nology/jumpserver-kit v0.1.1` ——
+- ⚠️ 本仓 `require github.com/yi-nology/jumpserver-kit v0.16.0` ——
   **底座在 [kit 仓](https://github.com/yi-nology/jumpserver-kit)**。
   离线机器上用 `GOPROXY=off`（只要 module cache 里已经有依赖）。
   ⚠️ 本地联调（kit 还没发布到 GitHub 时）用**不入库**的 `go.work`：
@@ -90,7 +90,7 @@ python3 script/publish-mcp.py
 | 格式化 | `gofmt -l .` 无输出 |
 | 静态检查 | `go vet ./...` 无错 |
 | 启动 | `./script/bootstrap.sh` 能起进程；`script/verify-mcp-launch.py` 报 `OK ... N tools` |
-| 工具数 | **15**（无 REST 凭据时 **14**）—— `internal/service/policy/policy_test.go` 钉住这个**集合** |
+| 工具数 | **19**（无 REST 凭据时 **18**）—— `internal/service/policy/policy_test.go` 钉住这个**集合** |
 | 目录一致 | 策略表与注册表必须一一对应（同上） |
 | 契约 | 契约类型必须真被产出（`biz/model/jmsexec/contract_test.go`）；答案本身必须是契约类型 |
 | 分层 | 底座不得依赖任何服务；不得 import 管理面；IDL/包/模型三名对齐（`internal/arch/`） |

@@ -102,5 +102,5 @@ sess.StdinPipe(); sess.StdoutPipe(); sess.Shell()
 // 读 10 秒，把带 ANSI 的原始内容打出来，再剥 ANSI 看结构
 ```
 
-仓库里 `internal/repository/koko/debug_probe.go.txt` 是当年的探针（不是构建的一部分），
+仓库里 `docs/debug_probe.go.txt` 是当年的探针（不是构建的一部分），
 可以照着改。

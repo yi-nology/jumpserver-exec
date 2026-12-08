@@ -1,5 +1,9 @@
 # jumpserver-exec
 
+> ⚠️ 本文与 [`../README.md`](../README.md) / [`../AGENTS.md`](../AGENTS.md) §2.7
+> 在工具表、配置表与 koko TUI 三条实弹坑上大量重叠 —— **重叠处以后两者为准**；
+> 本文只保留当年定位过程（两处各写一份必然漂）。
+
 MCP server that lets an AI agent run commands on machines managed by a
 JumpServer bastion — **always through the bastion**, never by connecting to the
 host directly.
