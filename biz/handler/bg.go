@@ -110,6 +110,27 @@ func registerBgStartTool(r *reg.Registry, cfg config.Config, mem approvalMemory)
 		if err != nil {
 			return fail(err)
 		}
+		// 同一路径上还有一个在飞的任务 ⇒ 一个字节都没启动，也没有清掉任何
+		// marker（清了就会让旧任务的检查变成 MISSING）。按拒绝收口：留痕
+		// 记成 blocked，而不是一次「成功启动」。
+		if pid, busy := parseBgStartOutput(out); busy {
+			res.Status = jms.Opt(strings.TrimSpace(out))
+			// ⚠️ 不推荐 jmsx_bg_cancel：判据只证明「那个 pid 活着」，不证明它是这条路径上的
+			// 那个任务。pid 被回收时 cancel 会把 TERM 发给一个无关进程组（实测：受害进程组
+			// 当场死亡，路径上留下 .rc=143 + .cancelled）；pid 只是普通组员时 cancel 只能回
+			// still_running、路径永久 BUSY。误拒的代价只该落在调用方身上（换 path），不该
+			// 落在机器上一个巧合同号的进程上。
+			render.FillRefusal(res, jms.Risk_write.String(), fmt.Sprintf(
+				"another background job looks alive at this path (pid %s) and nothing was started: "+
+					"pass a different path. Use jmsx_bg_cancel only if that pid really is the job you "+
+					"started at this path — the pid may be recycled from an unfinished job, and "+
+					"cancelling would then signal an unrelated process group", pid))
+			// 留痕的 allowed=false 读作「什么也没发生」，而这条拒绝本身已经在资产上跑了
+			// 一行只读 shell（判 marker）—— 把它说出来，读答复的人才知道会话被用掉一次。
+			res.Note = jms.Opt("the refusal ran one read-only shell line on the asset to inspect the " +
+				"markers; no job was started and no marker file was touched")
+			return render.Text(res)
+		}
 		res.OutputPath = jms.Opt(path)
 		res.ExitMarker = jms.Opt(path + ".rc")
 		res.PidMarker = jms.Opt(path + ".pid")
@@ -177,7 +198,29 @@ func bgStartCommand(path, command string) string {
 	// shellquote:ok
 	wrapper := `sh -c 'echo $$ > "$3"; sh -c "$1"; echo $? > "$2"' _ ` +
 		shellx.Quote(command) + " " + qrc + " " + qpid
-	return fmt.Sprintf("rm -f %s %s %s %s %s; date +%%s > %s; setsid nohup %s > %s 2>&1 < /dev/null & echo started",
+	// ⚠️ BUSY 分支（「同一路径上还有一个在飞的任务」）：marker 名由 path 派生，
+	// 所以**显式复用同一路径**启动第二个任务时，前一个任务（仍在飞）的
+	// `echo $? > <path>.rc` 会**迟到写回**，把它的退出码记到新任务头上 ——
+	// jmsx_bg_check 于是会把旧任务的结局读成新任务的。默认路径不受影响
+	// （`/tmp/jmsx-bg-<UnixNano>.log`，从不复用），但调用方可以自选 path。
+	//
+	// 判据是「活着的 pid 且没有退出码」：.pid 在、pid 还活着、而 .rc 不在
+	// ⇒ 这个路径上有一个没结束的任务。.rc 存在则说明它早已结束（它的迟到
+	// 写回也已经发生），残留的 .pid 只是历史 ⇒ 照旧清掉重开。
+	// ⚠️ 存活判定是 kill -0 **或** ps -p：kill -0 对「属于别的用户的活进程」
+	// 返回 EPERM，与「进程不存在」在 shell 里分不开 —— 只看它就会把
+	// 「别人的活进程」判成死的而放行（正是要防的方向）；ps -p 跨用户也能看见。
+	// ⚠️ 代价明说：pid 被系统回收给一个无关进程时，这里会**拒绝**启动
+	// （拒绝 = 一次摩擦；放行 = 两个任务的退出码可能互相覆盖）。
+	return fmt.Sprintf(
+		"if [ -f %s ] && [ ! -f %s ] && p=$(cat %s 2>/dev/null) && [ -n \"$p\" ] && "+
+			// p 必须是十进制 pid：`-1` / `0` / `00` 都是 kill -0 会「成功」的值（信号分别发给
+			// 全体进程 / 本进程组），不挡住就永久 BUSY 且 cancel 也救不了。
+			// 与 bgCancelCommand 的 `case $pid in ''|*[!0-9]*)` 同一条守卫，两条路一样宽。
+			"case $p in ''|*[!0-9]*|0*) false ;; *) { kill -0 \"$p\" 2>/dev/null || ps -p \"$p\" >/dev/null 2>&1; } ;; esac; "+
+			"then echo BUSY pid=$p; else "+
+			"rm -f %s %s %s %s %s; date +%%s > %s; setsid nohup %s > %s 2>&1 < /dev/null & echo started; fi",
+		qpid, qrc, qpid,
 		qp, qrc, qpid, qstarted, qcancelled, qstarted, wrapper, qp) //shellquote:ok — wrapper is a whole command line; splitting is intended
 }
 
@@ -243,6 +286,26 @@ func bgCheckCommand(path string, cleanup bool, ttl time.Duration) string {
 // It is a letter-prefixed marker so it cannot be confused with the exit code
 // or the size, and it is a const so the parser and the builder cannot drift.
 const bgCleanedMark = "JMSX_BG_CLEANED"
+
+// parseBgStartOutput reads the start line's answer: BUSY (with the live task's
+// pid) means nothing was started, because another background job is still
+// running at that path. Anything else is the normal "started".
+//
+// It is a parser of its own for the same reason the others are: the two ends
+// of one shell line are tested together, so renaming the marker fails a test
+// instead of silently turning every refusal into a success.
+func parseBgStartOutput(out string) (pid string, busy bool) {
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "BUSY") {
+			busy = true
+			if i := strings.Index(line, "pid="); i >= 0 {
+				pid = strings.TrimSpace(line[i+4:])
+			}
+		}
+	}
+	return pid, busy
+}
 
 // parseBgCheckOutput reads the check's output: the state, the exit code (when
 // finished), and whether the cleanup ran. A function of its own for the same

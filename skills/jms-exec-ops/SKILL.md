@@ -226,6 +226,17 @@ jmsx_bg_cancel {"asset":"192.0.2.71","path":"/tmp/deploy.log","confirm":true}
 jmsx_get_file {"asset":"192.0.2.71","remote_path":"/tmp/deploy.log"}
 ```
 
+⚠️ **别在两个任务之间复用同一个 `path`**：marker 名由 path 派生（`<path>.rc` 等），
+复用路径启动第二个任务时，前一个任务（仍在跑）的退出码会**迟到写回**、被当成新任务的结局。
+`jmsx_bg_start` 会先看「那个 path 上有没有活着的 `.pid`（十进制）且没有 `.rc`」——
+有就**一个字节都不启动**，答复走拒绝口径（`status` 是机器原文、`blocked` 是那句话，
+留痕记 `allowed=false`），提示**换一个 path**。
+⚠️ 这是 **best-effort**：判据与启动之间隔着 fork/exec，同一瞬间的两次启动仍会互相覆盖；
+`jmsx_bg_cancel` 与新的 start 之间也有窗口。
+⚠️ **别反射式地点 `jmsx_bg_cancel`**：判据只证明那个 pid 活着，不证明它是这条路径上的任务 ——
+pid 被回收时 cancel 会 TERM 一个无关进程组。只有你确认那个 pid 就是自己启动的任务时才 cancel。
+不传 `path` 时用的是 `/tmp/jmsx-bg-<纳秒>.log`，从不复用，所以**不传 path 就没有这个问题**。
+
 进程是**脱离会话**的（`setsid`），所以堡垒机关掉连接不会杀掉它。
 标记文件写在输出旁边：`.rc` 退出码、`.pid` 进程号（取消靠它杀整组）、
 `.started` 启动时间戳（`JMS_BG_TTL` 超时判定的钟）。状态是五态 + `missing`：
