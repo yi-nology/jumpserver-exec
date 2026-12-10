@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/oekit/pkg/shellx"
 )
@@ -169,8 +170,40 @@ func TestBgStartCommandFunctionalBusy(t *testing.T) {
 		t.Fatalf("a finished job's stale pid must not block a new start: got %q", out)
 	}
 
-	// 上一轮启动自己清掉了 .rc（rm -f 是它的一部分），这里只剩一个死 pid。
-	if err := os.WriteFile(job+".pid", []byte("999999"), 0o600); err != nil {
+	// ⚠️ 等上一轮任务真正结束（.rc 写回）再构造残留：wrapper 是 setsid 起的
+	// 后台进程，它的 `echo $$ > .pid` 是**异步**的——不等它写完就覆盖 .pid，
+	// 它的迟到写回会盖掉测试刚写的值，而它自己（还没退出）就成了「活着的
+	// pid」⇒ BUSY。不是被测代码的缺陷，是测试的竞态（CI 慢调度下实测翻车，
+	// 本地快跑看不见；2026-12-10 CI 红出）。
+	//
+	// ⚠️ 等待按环境门控：macOS 没有 setsid ⇒ wrapper 根本起不来（.rc 永远
+	// 不出现，也没有谁会迟到写 .pid）⇒ 空等只会把测试等红。Linux（CI）有
+	// setsid ⇒ wrapper 真跑，必须等它写完 .rc 再改 .pid。
+	if _, err := exec.LookPath("setsid"); err == nil {
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			if _, err := os.Stat(job + ".rc"); err == nil {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("the background job did not finish in time (no .rc)")
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		// 等到了：wrapper 的 pid 写回已发生；摘掉 .rc，让下面的死 pid 分支
+		// 真的被走到（留着 .rc 会让判据先短路在「任务早已结束」上）。
+		if err := os.Remove(job + ".rc"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 构造「只有死 pid、没有退出码」的残留（.rc 已在上面按环境处理过：Linux
+	// 等 wrapper 写完再摘、macOS 根本没写过）；pid 用**已收割的子进程**
+	// —— 999999 这类常数在 pid_max 可达 4194304 的机器上不保证是死的。
+	dead := exec.Command(sh, "-c", "true")
+	if err := dead.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(job+".pid", []byte(strconv.Itoa(dead.Process.Pid)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out = run(bgStartCommand(job, "true"))
