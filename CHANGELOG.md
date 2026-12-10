@@ -6,10 +6,20 @@
 ## [Unreleased]
 
 ### 变更
+- **地板全量跟 latest**：`jumpserver-kit` v0.17.0（脱敏规则表改为 kit 侧组合：
+  上游 kv 家族退场、值形状面保留——留痕不再被上游吃行尾，`key_id`/`public_key`
+  这类事实字段不再被过掩）、`oagentkit/guardx` v0.31.0、`oagentkit/tools`
+  v0.19.0、`oekit/concurrency` v0.45.0、`oekit/pkg` v0.76.0。命令风险分类
+  随 bashguard v0.19 的不可逆档扩表（git 强推/删引用、写设备、`eval` 内核、
+  包装器内层命令等更多形态判 DANGEROUS）。
 
 ### 新增
 
 ### 修复
+- **`jmsx_bg_start` 拒绝在同一路径上覆盖仍在跑的任务**：marker 名由 path 派生，
+  复用同一路径启动第二个任务时，前一个任务（仍在跑）的 exit-code 会迟到写回
+  并落到新任务头上——`jmsx_bg_check` 把旧任务的结局读成新任务的。现在第二次
+  `bg_start` 在旧任务未结束前直接报错（要重启先 `bg_cancel`）。
 
 ### 已知缺口
 
