@@ -13,6 +13,7 @@
 | Qoder | stdio / http | `~/.qoder/settings.json`；CN 版 `~/.qoder-cn/settings.json` | `qoder/` | ⚠️ 未装客户端 |
 | WorkBuddy | http（自定义连接器） | UI 填服务地址 + 鉴权 | 技能 zip | ⚠️ 未装客户端 |
 | 豆包工作 | http（连接器） | UI 填服务地址 + 鉴权 | 技能 zip | ⚠️ 未装客户端 |
+| MiMo Desktop | stdio / http | `~/.config/mimocode/mimocode.jsonc` → `mcp`；技能进全局技能根；`extensions.json` 登记 | `mimo/` + `dist/mimo/` + `dist/mimo-shelf/` | ✅ 插件安装 + 握手（见 `mimo/README.md`） |
 | 通用 | stdio / http | `common/stdio.json` / `common/http.json` | 模板 | — |
 
 ## 三步

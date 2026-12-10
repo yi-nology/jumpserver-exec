@@ -22,7 +22,9 @@ import argparse
 import copy
 import json
 import os
+import re
 import shutil
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,7 +40,117 @@ CLIENTS = {
     "minimax": {"path": Path.home() / ".minimax" / "mcp.json", "container": ["mcpServers"]},
     "codebuddy": {"path": Path.cwd() / ".mcp.json", "container": ["mcpServers"]},
     "qoder": {"path": Path.home() / ".qoder" / "settings.json", "container": ["mcpServers"]},
+    "mimo": {"path": Path.home() / ".config" / "mimocode" / "mimocode.jsonc", "container": ["mcp"]},
 }
+
+MIMO_META = HERE / "mimo" / "plugin" / "mimo-plugin.json"
+MIMO_SKILLS_ROOT = Path.home() / ".config" / "mimocode" / "skills"
+MIMO_EXTENSIONS = (Path.home() / "Library" / "Application Support" / "Xiaomi MiMo" / "extensions.json")
+MIMO_RUNTIME_ROOT = Path.home() / ".local" / "jms-runtime"
+
+
+def _mimo_ids() -> tuple[str, str]:
+    plugin = MANIFEST.get("mimo", {}).get("plugin_id", MANIFEST["binary_name"])
+    mcp = MANIFEST.get("mimo", {}).get("mcp_id", "exec" if "exec" in MANIFEST["binary_name"] else "mgmt")
+    return plugin, mcp
+
+
+def _mimo_runtime_binary(binary: Path, runtime_root: Path, write: bool) -> Path:
+    """把二进制放到版本化运行目录（原地覆盖运行中的二进制会被 SIGKILL，见 docs/DEVELOPMENT.md）。"""
+    version = "unknown"
+    try:
+        proc = subprocess.run([str(binary), "version"], text=True, capture_output=True, timeout=10)
+        tail = (proc.stdout or proc.stderr).strip().split()
+        if tail:
+            version = tail[-1].lstrip("v")
+    except (OSError, subprocess.SubprocessError):
+        pass
+    dest = runtime_root / binary.name / version / binary.name
+    if dest.is_file():
+        if dest.stat().st_size == binary.stat().st_size and dest.read_bytes() == binary.read_bytes():
+            print(f"运行目录已是同版本同内容：{dest}")
+            return dest
+        raise SystemExit(f"{dest} 已存在但内容不同（同版本不同构建？）；删掉该目录或改版本后再装")
+    print(f"{'将复制' if not write else '已复制'}二进制 → {dest}")
+    if write:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_name(dest.name + ".tmp")
+        shutil.copy2(binary, tmp)
+        os.chmod(tmp, 0o700)
+        os.replace(tmp, dest)
+    return dest
+
+
+def _mimo_install_skills(skills_root: Path, write: bool) -> tuple[list[str], list[str]]:
+    """把仓库 skills/ 装进 MiMoCode 全局技能根（插件布局：<技能根>/<插件id>/<技能id>/）。"""
+    plugin, _ = _mimo_ids()
+    dirs: list[str] = []
+    names: list[str] = []
+    for skill in MANIFEST["skills"]:
+        src = ROOT / "skills" / skill
+        if not src.is_dir():
+            raise SystemExit(f"skills/{skill} 不存在；先改 integrations/server.json 或补技能")
+        target = skills_root / plugin / skill
+        dirs.append(f"{plugin}/{skill}")
+        front = (src / "SKILL.md").read_text(encoding="utf-8").splitlines()
+        name = next((line.split(":", 1)[1].strip() for line in front
+                     if line.startswith("name:") and ":" in line), skill)
+        names.append(name)
+        if target.exists():
+            if write:
+                shutil.rmtree(target)
+        print(f"{'将安装' if not write else '已安装'}技能 → {target}")
+        if write:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(src, target)
+    return dirs, names
+
+
+def _mimo_register_extension(extensions_path: Path, skill_dirs: list[str],
+                             engine_names: list[str], write: bool) -> None:
+    """把插件登记进 MiMo Desktop 的扩展注册表（备份后按现有条目形状合并）。"""
+    plugin, mcp = _mimo_ids()
+    if not extensions_path.is_file():
+        print(f"跳过插件登记：找不到 {extensions_path}（非 macOS 或 MiMo 未初始化）；"
+              f"技能与 MCP 配置不受影响")
+        return
+    try:
+        doc = json.loads(extensions_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"{extensions_path} 不是合法 JSON（{exc}）；拒绝改写") from exc
+    if not isinstance(doc, dict) or not isinstance(doc.get("extensions"), list):
+        raise SystemExit(f"{extensions_path} 形状不对（缺 extensions 数组）；拒绝改写")
+    version = json.loads(MIMO_META.read_text(encoding="utf-8"))["version"]
+    entry = {
+        "id": plugin,
+        "kind": "plugin",
+        "origin": "local",
+        "version": version,
+        "enabled": True,
+        "authKeys": [],
+        "requiredSecretKeys": [],
+        "placements": {
+            "skillDirs": skill_dirs,
+            "mcpKeys": [f"{plugin}:{mcp}"],
+            "secretKeys": [],
+            "stateKeys": [f"plugin:{plugin}", *[f"skill:{d}" for d in skill_dirs]],
+            "engineSkillNames": engine_names,
+        },
+        "installedAt": int(datetime.now(timezone.utc).timestamp() * 1000),
+    }
+    doc["extensions"] = [e for e in doc["extensions"] if e.get("id") != plugin] + [entry]
+    doc["generation"] = int(doc.get("generation", 0)) + 1
+    print(f"{'将登记' if not write else '已登记'}插件 → {extensions_path}（id={plugin}）")
+    if not write:
+        return
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+    backup = extensions_path.with_name(f"{extensions_path.name}.bak-{stamp}")
+    shutil.copy2(extensions_path, backup)
+    print(f"备份：{backup}")
+    tmp = extensions_path.with_name(extensions_path.name + ".tmp")
+    tmp.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, extensions_path)
 
 def _env_pairs(pairs: list[str]) -> dict[str, str]:
     extra: dict[str, str] = {}
@@ -64,6 +176,8 @@ def build_entry(client: str, args: argparse.Namespace, binary: Path) -> dict:
             raise SystemExit("--env 只用于 stdio 条目；HTTP 模式请用 --http-token-env")
         token = _secret(args.http_token_env)
         headers = {"Authorization": f"Bearer {token}"}
+        if client == "mimo":
+            return {"type": "remote", "url": args.http_url, "headers": headers, "enabled": True}
         if client == "codebuddy":
             return {"type": "streamable-http", "url": args.http_url, "headers": headers}
         entry = {"type": "http", "url": args.http_url, "headers": headers}
@@ -78,6 +192,8 @@ def build_entry(client: str, args: argparse.Namespace, binary: Path) -> dict:
     token = _secret(args.token_env, extra)
     env = {"JUMPSERVER_URL": args.url, MANIFEST["token_key"]: token}
     env.update(extra)
+    if client == "mimo":
+        return {"type": "local", "command": [str(binary)], "environment": env, "enabled": True}
     base = {"command": str(binary), "args": [], "env": env}
     if client == "minimax":
         return {"type": "stdio", "enabled": True, "configured": True, "builtin": False,
@@ -106,12 +222,13 @@ def _container(doc: dict, path: list[str]) -> dict:
 
 
 def _redacted(entry: dict) -> dict:
-    """打印用：把 env 里的凭据与 Authorization 头打码。"""
+    """打印用：把 env/environment 里的凭据与 Authorization 头打码。"""
     shown = copy.deepcopy(entry)
-    for key in shown.get("env", {}):
-        upper = key.upper()
-        if any(part in upper for part in ("TOKEN", "PASSWORD", "SECRET", "KEY", "AUTH", "CREDENTIAL")):
-            shown["env"][key] = "***"
+    for container in ("env", "environment"):
+        for key in shown.get(container, {}):
+            upper = key.upper()
+            if any(part in upper for part in ("TOKEN", "PASSWORD", "SECRET", "KEY", "AUTH", "CREDENTIAL")):
+                shown[container][key] = "***"
     if "Authorization" in shown.get("headers", {}):
         shown["headers"]["Authorization"] = "Bearer ***"
     return shown
@@ -132,7 +249,7 @@ def _merge_entry(old: object, new: dict) -> dict:
         return new
     merged = dict(old)
     for key, value in new.items():
-        if key in ("env", "headers") and isinstance(value, dict) and isinstance(old.get(key), dict):
+        if key in ("env", "headers", "environment") and isinstance(value, dict) and isinstance(old.get(key), dict):
             merged[key] = {**old[key], **value}
         else:
             merged[key] = value
@@ -142,11 +259,26 @@ def _merge_entry(old: object, new: dict) -> dict:
     return merged
 
 
+def _load_json_doc(path: Path) -> tuple[dict, bool]:
+    """读 JSON；mimocode.jsonc 允许整行 // 注释与块注释，剥掉后重试一次。
+
+    返回 (doc, had_comments)。含注释时写回会丢注释 ⇒ apply 只打印、拒绝落盘。
+    """
+    text = path.read_text(encoding="utf-8")
+    try:
+        return json.loads(text), False
+    except json.JSONDecodeError:
+        stripped = re.sub(r"^\s*//.*$", "", text, flags=re.M)
+        stripped = re.sub(r"/\*.*?\*/", "", stripped, flags=re.S)
+        return json.loads(stripped), True
+
+
 def apply(path: Path, container: list[str], name: str, entry: dict, write: bool) -> bool:
     path = path.resolve()  # 符号链接：写目标，保留链接本身
+    had_comments = False
     if path.exists():
         try:
-            doc = json.loads(path.read_text(encoding="utf-8"))
+            doc, had_comments = _load_json_doc(path)
         except json.JSONDecodeError as exc:
             raise SystemExit(f"{path} 不是合法 JSON（{exc}）；先修好再装，拒绝覆盖") from exc
         if not isinstance(doc, dict):
@@ -167,6 +299,9 @@ def apply(path: Path, container: list[str], name: str, entry: dict, write: bool)
     if not write:
         print("[dry-run] 未写入；加 --write 落盘")
         return False
+    if had_comments:
+        raise SystemExit(f"{path} 含注释；写回会丢注释 —— 请把上面这段手工合并进 "
+                         f"{'.'.join(container)}.{name}，或先去掉注释再 --write")
 
     if path.exists():
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
@@ -199,6 +334,12 @@ def main() -> int:
     parser.add_argument("--binary", default=str(DEFAULT_BINARY), help=f"默认 {DEFAULT_BINARY}")
     parser.add_argument("--env", action="append", default=[], metavar="KEY=VALUE", help="额外的 stdio 环境变量")
     parser.add_argument("--write", action="store_true", help="真正落盘（默认 dry-run）")
+    parser.add_argument("--mimo-skills-root", default=str(MIMO_SKILLS_ROOT),
+                        help="mimo: 技能安装根（默认 ~/.config/mimocode/skills）")
+    parser.add_argument("--mimo-extensions", default=str(MIMO_EXTENSIONS),
+                        help="mimo: 扩展注册表路径（传空串跳过登记）")
+    parser.add_argument("--mimo-runtime-root", default=str(MIMO_RUNTIME_ROOT),
+                        help="mimo: 二进制运行目录根（默认 ~/.local/jms-runtime）")
     args = parser.parse_args()
 
     if not args.client:
@@ -232,8 +373,21 @@ def main() -> int:
                          else ["projects", str(Path.cwd().resolve()), "mcpServers"])
         else:
             path = Path(args.config).expanduser() if args.config else spec["path"]
-        entry = build_entry(client, args, binary)
-        apply(path, container, SERVER, entry, args.write)
+        target_binary = binary
+        if client == "mimo":
+            plugin, mcp = _mimo_ids()
+            name = f"{plugin}:{mcp}"
+            target_binary = _mimo_runtime_binary(binary, Path(args.mimo_runtime_root).expanduser(), args.write)
+        else:
+            name = SERVER
+        entry = build_entry(client, args, target_binary)
+        apply(path, container, name, entry, args.write)
+        if client == "mimo":
+            skill_dirs, engine_names = _mimo_install_skills(
+                Path(args.mimo_skills_root).expanduser(), args.write)
+            if args.mimo_extensions:
+                _mimo_register_extension(Path(args.mimo_extensions).expanduser(),
+                                         skill_dirs, engine_names, args.write)
     return 0
 
 

@@ -100,6 +100,45 @@ def build_minimax(out: Path) -> Path:
     return dest
 
 
+MIMO_PLUGIN_ID = MANIFEST.get("mimo", {}).get("plugin_id", MANIFEST["binary_name"])
+
+
+def build_mimo(out: Path, binary: Path) -> Path:
+    """MiMo Desktop 插件包（本地安装形态）：清单 command 注入二进制绝对路径。"""
+    dest = out / "mimo" / MIMO_PLUGIN_ID
+    shutil.copytree(HERE / "mimo" / "plugin", dest)
+    _copy_skills(dest / "skills")
+    _stamp(dest / "mimo-plugin.json", binary)
+    return dest
+
+
+def build_mimo_shelf(out: Path) -> Path:
+    """小米 MiMo 官方货架的提交形态：manifest.json + 包 zip（清单不注入本机路径）。
+
+    货架条目还要 manifestSha256 / manifestSig / keyid —— 签名密钥在小米手里，
+    这里只产出待签材料（见 integrations/mimo/README.md「发布到官方」一节）。
+    """
+    root = out / "mimo-shelf"
+    dest = root / "plugins" / MIMO_PLUGIN_ID
+    dest.mkdir(parents=True)
+    template = HERE / "mimo" / "plugin" / "mimo-plugin.json"
+    (dest / "manifest.json").write_bytes(template.read_bytes())
+    version = json.loads(template.read_text(encoding="utf-8"))["version"]
+    stage = root / ".stage" / MIMO_PLUGIN_ID
+    shutil.copytree(HERE / "mimo" / "plugin", stage)
+    _copy_skills(stage / "skills")
+    zip_path = dest / f"{MIMO_PLUGIN_ID}-{version}.zip"
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(stage.rglob("*")):
+            if not path.is_file():
+                continue
+            info = zipfile.ZipInfo(str(path.relative_to(stage)), (1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, path.read_bytes())
+    shutil.rmtree(root / ".stage")
+    return root
+
+
 def _zip_skill(skill: str, dest: Path) -> Path:
     src = ROOT / "skills" / skill
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -147,6 +186,8 @@ def main() -> int:
         (build_zcode(out, binary), "zcode", "plugin"),
         (build_codebuddy(out, binary), "codebuddy", "plugin"),
         (build_minimax(out), "minimax", "skills"),
+        (build_mimo(out, binary), "mimo", "plugin"),
+        (build_mimo_shelf(out), "mimo-shelf", "plugin-submit"),
     ]:
         for file in sorted(path.rglob("*")):
             if file.is_file():

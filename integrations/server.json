@@ -7,5 +7,6 @@
   "token_env": "JUMPSERVER_EXEC_TOKEN",
   "token_key": "JUMPSERVER_EXEC_TOKEN",
   "probe": {"tool": "jmsx_pool_status", "args": {}},
+  "mimo": {"plugin_id": "jumpserver-exec", "mcp_id": "exec"},
   "notes": "工具数由 internal/service/policy/policy_test.go 钉住（19；无 REST 凭据时 18）。本文件只服务集成脚本，不复制那份断言。"
 }

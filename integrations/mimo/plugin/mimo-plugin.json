@@ -1,0 +1,73 @@
+{
+  "id": "jumpserver-exec",
+  "name": "JumpServer 执行面",
+  "icon": "",
+  "version": "0.22.0",
+  "author": "yi-nology",
+  "summary": "经 JumpServer 堡垒机在受管机器上执行命令、传文件；会话全程录像可审计。（JumpServer Exec）",
+  "homepage": "https://github.com/yi-nology/jumpserver-exec",
+  "kind": "composite",
+  "components": {
+    "skills": [
+      {
+        "id": "jms-exec-ops",
+        "path": "skills/jms-exec-ops"
+      }
+    ],
+    "mcp": [
+      {
+        "id": "exec",
+        "type": "local",
+        "command": [
+          "__BINARY__"
+        ],
+        "env": {
+          "JUMPSERVER_URL": "${secret.JUMPSERVER_URL}",
+          "JUMPSERVER_EXEC_TOKEN": "${secret.JUMPSERVER_EXEC_TOKEN}",
+          "JMS_BASTION_HOST": "${secret.JMS_BASTION_HOST}",
+          "JMS_KOKO_USER": "${secret.JMS_KOKO_USER}",
+          "JMS_KOKO_KEY": "${secret.JMS_KOKO_KEY}"
+        }
+      }
+    ]
+  },
+  "auth": [
+    {
+      "key": "JUMPSERVER_URL",
+      "kind": "apikey",
+      "provider": "jumpserver",
+      "label": "JumpServer 部署根地址（如 http://10.10.30.41，不带 /api/v1 与结尾斜杠）"
+    },
+    {
+      "key": "JUMPSERVER_EXEC_TOKEN",
+      "kind": "apikey",
+      "provider": "jumpserver",
+      "label": "执行面 PrivateToken（建议用窄权限账号签发，不要与管理面共用）",
+      "helpUrl": "https://github.com/yi-nology/jumpserver-exec/blob/main/docs/CONFIGURATION.md"
+    },
+    {
+      "key": "JMS_BASTION_HOST",
+      "kind": "apikey",
+      "provider": "jumpserver",
+      "label": "堡垒机主机名（koko 2222 所在，通常与 JumpServer 同主机）"
+    },
+    {
+      "key": "JMS_KOKO_USER",
+      "kind": "apikey",
+      "provider": "jumpserver",
+      "label": "koko 登录账号（已登记 SSH 公钥，如 ai）"
+    },
+    {
+      "key": "JMS_KOKO_KEY",
+      "kind": "apikey",
+      "provider": "jumpserver",
+      "label": "ssh-rsa 私钥路径（koko 只接受 RSA；走连接令牌后端可留空）"
+    }
+  ],
+  "permissions": [
+    "经你部署的 JumpServer 堡垒机在受管机器上执行命令与传输文件，命令以资产账号身份执行（不自动提权）",
+    "每次执行都经堡垒机会话，全程录像可审计；本地另有 JSONL 留痕，参数与错误按词表脱敏",
+    "危险命令须显式 confirm 才会执行；JMS_READ_ONLY=1 时只留只读工具",
+    "凭据只留在本机 MiMo 配置与本机运行环境，不随插件上传"
+  ]
+}
