@@ -13,6 +13,21 @@
 
 ### 已知缺口
 
+## [0.22.0] - 2026-12-11
+### 新增
+- **接入小米 MiMo Desktop**：`integrations/mimo/` —— 插件清单（`mimo-plugin.json`：
+  凭据声明 + 权限说明）、本地安装（`install.py --client mimo`：写
+  `~/.config/mimocode/mimocode.jsonc` 的 MCP 条目、装技能到全局技能根、登记
+  `extensions.json`、二进制按版本目录落位）、`build.py` 产出本地插件包与
+  **官方货架提交材料**（`dist/mimo-shelf/`：待签 manifest + 包 zip，货架契约与
+  上交流程见 `integrations/mimo/README.md`）。
+- `install.py --client mimo` 支持 `--mimo-skills-root` / `--mimo-extensions` /
+  `--mimo-runtime-root` 覆盖落点；`mimocode.jsonc` 含注释时只打印条目、拒绝写回。
+
+### 修复
+- `install.py` 打印条目时对 `environment` 键同样脱敏：此前 MiMo 形态的条目会把
+  token 原样打到终端（`env` / `headers` 之外漏了这层）。
+
 ## [0.21.0] - 2026-12-10
 ### 变更
 - **地板全量跟 latest**：`jumpserver-kit` v0.17.0（脱敏规则表改为 kit 侧组合：
