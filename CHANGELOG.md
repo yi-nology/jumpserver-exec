@@ -13,6 +13,21 @@
 
 ### 已知缺口
 
+
+## [0.22.1] - 2026-12-13
+### 变更
+- **依赖地板 `golang.org/x/net` 抬到 v0.64.0**（GO-2026-7051 的修复版 —— net/http 的
+  IDNA 处理过量 CPU 消耗；govulncheck 归到本仓依赖面：Found in
+  `golang.org/x/net@v0.62.0` → Fixed in `v0.64.0`）。
+- **CI 的 Govulncheck 工具链抬到 go1.27.5**（GO-2026-7051 / 7052 / 7049 / 6859 是
+  **标准库**那一批，修复版在 go1.27.5）。⚠️ go.mod 的 `go 1.27.0` 不动 ——
+  不抬消费方的 Go 地板。
+
+### 新增
+
+### 修复
+
+
 ## [0.22.0] - 2026-12-11
 ### 新增
 - **接入小米 MiMo Desktop**：`integrations/mimo/` —— 插件清单（`mimo-plugin.json`：
