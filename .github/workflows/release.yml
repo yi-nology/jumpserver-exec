@@ -8,11 +8,11 @@ on:
 permissions:
   contents: read
 
-# GOPRIVATE:github.com/oagentkit/*,github.com/yi-nology/jumpserver-exec-kit
+# GOPRIVATE:github.com/oagentkit/*,github.com/yi-nology/jumpserver-kit
 # —— 自家模块系列(guardx 等)与共用底座不走公开代理与 checksum DB,
 # 直接从 GitHub 取。前提与解封条件见 ci.yml 同名注释。
 env:
-  GOPRIVATE: github.com/oagentkit/*,github.com/yi-nology/jumpserver-exec-kit
+  GOPRIVATE: github.com/oagentkit/*,github.com/yi-nology/jumpserver-kit
 
 jobs:
   test:
