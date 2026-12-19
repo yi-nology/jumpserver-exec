@@ -20,6 +20,10 @@ cp -R integrations/dist/minimax/skills/jms-exec-ops ~/.minimax/skills/
 
 技能是 Agent Skills 标准包（`SKILL.md` + `references/`），重启后出现在技能列表。
 
+⚠️ `~/.minimax/skills/` 是全局共享目录；只想给某个 agent 装时改放
+`~/.minimax/agents/<agent>/skills/`。**两处不要各留一份不同版本**，升级时一起换
+（或只保留一处）。`references/` 要一起拷，否则 K8s/巡检/连通性配方全是死链。
+
 ## 传输
 
 面板以 stdio 为主（现有条目都是 `type: stdio`）。远程 HTTP 形态见

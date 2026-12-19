@@ -293,6 +293,9 @@ jmsx_relay {"source":"node-071","source_path":"/opt/app/conf.yaml",
 - 传完会**比对 sha256**：`checksum_match: true` 才说明内容也是对的
   （只比大小的话，同样长度但内容被改写是查不出来的）。
 - 三个来源**只能给一个**（`local_path` / `content` / `content_base64`）。
+- 机到机直传的回执字段名略有历史差异：`jmsx_relay` 用
+  `destination_asset` / `destination_path`，`jmsx_relay_dir` 用缩写
+  `dest_asset` / `dest_path` —— 解析回执时两个名字都留意。
 
 ---
 

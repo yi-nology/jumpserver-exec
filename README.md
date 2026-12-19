@@ -55,7 +55,7 @@ chmod +x jumpserver-exec-linux-amd64
 ```json
 {
   "mcpServers": {
-    "jumpserver-exec": {
+    "jms-exec": {
       "command": "jumpserver-exec",
       "env": {
         "JUMPSERVER_URL": "https://jumpserver.example.com",
@@ -68,6 +68,8 @@ chmod +x jumpserver-exec-linux-amd64
   }
 }
 ```
+
+**MCP 服务命名约定**：键名推荐 `jms-exec`（与工具前缀 `jmsx_*` 对应；管理面是 `jumpserver`，对应 `jms_*`），与二进制名 `jumpserver-exec` 区分开。一台机器接多套堡垒机时加站点后缀（如 `jms-exec-1060`），建议各写一句 `description` 帮 agent 选对实例。
 
 ⚠️ `JUMPSERVER_URL` 填部署的根地址，**不要带 `/api/v1`**（客户端自己拼），也不带结尾斜杠。
 ⚠️ `JMS_BASTION_HOST` 填堡垒机主机名（koko 的 2222 端口）。
@@ -129,7 +131,7 @@ jumpserver-exec --doctor   # 接线 + 真实 koko 登录验证
 |---|---|
 | `jmsx_exec` | 单条命令 → stdout+stderr+退出码 |
 | `jmsx_run` | 同机多命令，**一次会话**跑完（比多次 exec 便宜得多） |
-| `jmsx_exec_multi` | 同一条命令跑多台机器，**带回每台的输出**（`jms_job_run` 没有 stdout）。**默认并发 4 台**。`dry_run=true` 先报「几轮、多久」 |
+| `jmsx_exec_multi` | 同一条命令跑多台机器，**带回每台的输出**（管理面的批量作业不返回 stdout）。**默认并发 4 台**。`dry_run=true` 先报「几轮、多久」 |
 | `jmsx_collect_multi` | 多台机器采**同一组事实**，返回矩阵（行=机器，列=事实） |
 | `jmsx_collect` | 一次会话采集多个事实，返回**带标签的 map** |
 | `jmsx_bg_start` / `jmsx_bg_check` / `jmsx_bg_cancel` | 长任务**后台化**：脱离会话跑，轮询五态（running/success/error/cancelled/timeout）+ `missing`（该路径上没有任务）与退出码；`cleanup=true`（要 `confirm=true`）在跑完后清掉输出与标记（还在跑就拒清）；要中止用 `jmsx_bg_cancel`（无条件 `confirm=true`，杀整个进程组） |
@@ -142,6 +144,7 @@ jumpserver-exec --doctor   # 接线 + 真实 koko 登录验证
 | `jmsx_reachable` | 能不能开 shell（认证+权限+协议都要通） |
 | `jmsx_inventory` | 列堡垒机已知资产，查准确资产名 |
 | `jmsx_session_cost` | 一次会话的开销，评估该用 exec 还是 run |
+| `jmsx_pool_status` | 看连接池现在开着哪些连接、在哪台机器、空闲多久 |
 | `jmsx_audit_query` | 查本机留痕：谁试图跑什么、被门禁拦没拦 |
 <!-- /tools:exec -->
 

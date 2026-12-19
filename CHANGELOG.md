@@ -10,6 +10,11 @@
 ### 新增
 
 ### 修复
+- `README.md` 补回漏写的 `jmsx_pool_status` 行；§2.2 MCP 服务名示例从
+  `jumpserver-exec` 统一为全仓约定 `jms-exec`（与二进制名区分），并补多实例命名说明。
+- `AGENTS.md` 去掉未闭合的 `<!-- tools:exec -->` 标记；CI 的 `check_tool_docs.py`
+  `--count` 从过期的 18 改为 19（配合底座守卫修复，带注释标记块不再被静默跳过）。
+- `skills/jms-exec-ops` 注明 `jmsx_relay_dir` 回执字段是 `dest_asset` / `dest_path`。
 
 ### 已知缺口
 

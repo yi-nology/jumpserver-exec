@@ -139,7 +139,7 @@ jobs:
           persist-credentials: false
 
       - name: The tool table matches the registry
-        run: python3 kit/script/check_tool_docs.py --policy internal/service/policy/policy.go --count 18 AGENTS.md README.md skills/
+        run: python3 kit/script/check_tool_docs.py --policy internal/service/policy/policy.go --count 19 AGENTS.md README.md skills/
 
   lint:
     name: Lint

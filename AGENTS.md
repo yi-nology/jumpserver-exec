@@ -29,7 +29,7 @@
 **目录约定**（CloudWeGo hz 的标准骨架）：
 
 ```
-<!-- tools:exec（目录树含工具数口径，守卫核对） -->
+（目录树含工具数口径；工具集合守卫块在 README.md 与 skills/jms-exec-ops/SKILL.md）
 main.go / init.go / server.go / workers.go / shutdown.go
                              # 入口层（**仓根**的 package main）：serve / doctor / tools / version
 cmd/                        # 子命令（入口层 import 的**普通包**，不是二进制）
