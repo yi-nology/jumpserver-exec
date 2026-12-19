@@ -16,7 +16,7 @@ require (
 	github.com/oekit/concurrency v0.51.0
 	github.com/oekit/logx v0.15.1
 	github.com/oekit/network v0.16.0
-	github.com/oekit/pkg v0.82.0
+	github.com/oekit/pkg v0.84.0
 	github.com/yi-nology/jumpserver-kit v0.19.0
 	golang.org/x/crypto v0.60.0
 )
@@ -53,7 +53,7 @@ require (
 	github.com/oagentkit/tools v0.19.0 // indirect
 	github.com/oekit/bootstrap v0.9.2 // indirect
 	github.com/oekit/core v0.23.1 // indirect
-	github.com/oekit/kitex v0.11.3 // indirect
+	github.com/oekit/kitex v0.12.0 // indirect
 	github.com/petermattis/goid v0.0.0-20261109124353-7cfa343ad0ab // indirect
 	github.com/pquerna/otp v1.5.0 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
@@ -72,7 +72,7 @@ require (
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261110000943-09e21b237f2c // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 	mvdan.cc/sh/v3 v3.14.1 // indirect
