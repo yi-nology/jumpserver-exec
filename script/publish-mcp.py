@@ -26,10 +26,10 @@ import sys
 import time
 
 BIN_NAME = "jumpserver-exec"
-# MCP 配置里那个 server 的名字。
-# ⚠️ 可用 JMS_MCP_SERVER 覆盖：配置里的名字是**部署的事**，仓里不该钉死
-# （部署可能把两个服务配成别的名字）。
-SERVER_NAME = os.environ.get("JMS_MCP_SERVER", "jumpserver-exec")
+# MCP 配置里那个 server 的名字：默认跟 README §2.2 的约定走（jms-exec，
+# 不是二进制名 jumpserver-exec），否则默认读不到按文档接线的 mcp.json。
+# ⚠️ 可用 JMS_MCP_SERVER 覆盖：配置里的名字是**部署的事**（部署可能配成别的名字）。
+SERVER_NAME = os.environ.get("JMS_MCP_SERVER", "jms-exec")
 
 # 仓根由脚本自己的位置推出来 ⇒ 整个目录可以随便改名或搬走，不用改路径。
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
