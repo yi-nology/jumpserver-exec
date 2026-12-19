@@ -37,7 +37,7 @@ def _require_mcp() -> bool:
     except ImportError:
         print("缺 Python MCP SDK。安装（与 Octop 同款）：", file=sys.stderr)
         print("  python3 -m venv /tmp/mcp-venv", file=sys.stderr)
-        print("  /tmp/mcp-venv/bin/pip install 'mcp>=1.9,<2'", file=sys.stderr)
+        print("  /tmp/mcp-venv/bin/pip install 'mcp>=2.0,<3'", file=sys.stderr)
         return False
     return True
 
@@ -71,8 +71,39 @@ def _wait_health(url: str, proc: subprocess.Popen[bytes], timeout: float = 15.0)
     raise SystemExit(f"HTTP 面没起来：{url}（{last}）")
 
 
+def _protocol_of(init: object) -> str:
+    # mcp 2.x 属性名改蛇形 protocol_version（驼峰仅是 JSON 别名）；1.x 是 protocolVersion。
+    return str(getattr(init, "protocol_version", None) or getattr(init, "protocolVersion", "?"))
+
+
+def _is_error(result: object) -> bool:
+    # mcp 2.x 是 is_error；1.x 是 isError。只读驼峰会拿到 None 把失败静默读成 False。
+    if hasattr(result, "is_error"):
+        return bool(getattr(result, "is_error"))
+    return bool(getattr(result, "isError", False))
+
+
+def _http_streams(url: str, token: str):
+    from contextlib import asynccontextmanager
+
+    @asynccontextmanager
+    async def _open():
+        try:
+            from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
+        except ImportError:
+            from mcp.client.streamable_http import streamablehttp_client as _legacy
+            async with _legacy(url, headers={"Authorization": f"Bearer {token}"}) as (read, write, _):
+                yield read, write
+            return
+        async with create_mcp_http_client(headers={"Authorization": f"Bearer {token}"}) as client:
+            async with streamable_http_client(url, http_client=client) as (read, write):
+                yield read, write
+
+    return _open()
+
+
 def _report(where: str, names: list[str], init: object) -> None:
-    print(f"{where}: protocol={getattr(init, 'protocolVersion', '?')} tools={len(names)}")
+    print(f"{where}: protocol={_protocol_of(init)} tools={len(names)}")
     if PROBE_TOOL not in names:
         raise SystemExit(f"{where}: 工具列表里没有 {PROBE_TOOL}（拿到 {len(names)} 个）")
     print(f"{where}: 探针 {PROBE_TOOL} 在列；样例 {names[:5]}")
@@ -89,14 +120,13 @@ async def _stdio(binary: Path) -> tuple[int, bool]:
             names = sorted(t.name for t in (await session.list_tools()).tools)
             _report("stdio", names, init)
             result = await session.call_tool(PROBE_TOOL, PROBE_ARGS)
-            failed = bool(getattr(result, "isError", None))
+            failed = _is_error(result)
             print(f"stdio: {PROBE_TOOL} is_error={failed}")
             return len(names), failed
 
 
 async def _http(binary: Path) -> tuple[int, bool]:
     from mcp import ClientSession
-    from mcp.client.streamable_http import streamablehttp_client
 
     port = _free_port()
     token = "verify-token"
@@ -110,14 +140,13 @@ async def _http(binary: Path) -> tuple[int, bool]:
     base = f"http://127.0.0.1:{port}"
     try:
         _wait_health(base + "/api/v1/health", proc)
-        async with streamablehttp_client(base + "/mcp",
-                                         headers={"Authorization": f"Bearer {token}"}) as (read, write, _):
+        async with _http_streams(base + "/mcp", token) as (read, write):
             async with ClientSession(read, write) as session:
                 init = await session.initialize()
                 names = sorted(t.name for t in (await session.list_tools()).tools)
                 _report("http", names, init)
                 result = await session.call_tool(PROBE_TOOL, PROBE_ARGS)
-                failed = bool(getattr(result, "isError", None))
+                failed = _is_error(result)
                 print(f"http: {PROBE_TOOL} is_error={failed}")
                 return len(names), failed
     finally:

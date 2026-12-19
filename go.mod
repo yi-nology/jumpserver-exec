@@ -12,7 +12,7 @@ module github.com/yi-nology/jumpserver-exec
 go 1.27.0
 
 require (
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/oekit/concurrency v0.51.0
 	github.com/oekit/logx v0.15.1
 	github.com/oekit/network v0.16.0

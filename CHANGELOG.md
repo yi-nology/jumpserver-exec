@@ -6,10 +6,16 @@
 ## [Unreleased]
 
 ### 变更
+- **MCP Go SDK `v1.8.0` → `v1.9.1`**（底座抬 `v0.18.0`，同步 `script/restore-go-modcache.sh`）。
 
 ### 新增
 
 ### 修复
+- **接入验证脚本兼容 Python `mcp` SDK 2.x**：版本钉从 `'mcp>=1.9,<2'` 升为 `'mcp>=2.0,<3'`；
+  适配 2.x 的 `protocol_version` / `is_error` 蛇形属性（旧脚本读驼峰 `isError` 在 2.x 下恒得
+  `None`，会把探针失败静默读成 `False`）以及 `streamable_http_client` +
+  `create_mcp_http_client` 新签名与二元组返回值（保留 1.x 回退）。已用 `mcp 2.4.0`
+  实测 `integrations/verify.py` 与 `integrations/octop/verify.py` 的 stdio + HTTP 双面握手。
 
 ### 已知缺口
 

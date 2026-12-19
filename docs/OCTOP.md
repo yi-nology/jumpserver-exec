@@ -141,9 +141,9 @@ transport/url/headers/command/args/env 等字段，`allowed_tools` 会被丢掉�
 ## 6. 验证
 
 ```bash
-# 需要 Python MCP SDK（与 Octop 同款：mcp>=1.9,<2）
+# 需要 Python MCP SDK（与 Octop 同款：mcp>=2.0,<3）
 python3 -m venv /tmp/octop-venv
-/tmp/octop-venv/bin/pip install 'mcp>=1.9,<2'
+/tmp/octop-venv/bin/pip install 'mcp>=2.0,<3'
 /tmp/octop-venv/bin/python integrations/octop/verify.py
 ```
 
