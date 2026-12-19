@@ -10,6 +10,11 @@
 ### 新增
 
 ### 修复
+
+### 已知缺口
+
+## [0.22.2] - 2026-12-19
+### 修复
 - **MiMo 插件命名去重**：`mcp_id` 从 `exec` 改为 `mcp`，工具前缀由
   `jumpserver-exec_exec_jmsx_*` 改为 `jumpserver-exec_mcp_jmsx_*`；MiMo 二进制
   运行目录从归档仓的 `~/.local/jms-runtime` 改为独立的
@@ -21,10 +26,6 @@
 - `AGENTS.md` 去掉未闭合的 `<!-- tools:exec -->` 标记；CI 的 `check_tool_docs.py`
   `--count` 从过期的 18 改为 19（配合底座守卫修复，带注释标记块不再被静默跳过）。
 - `skills/jms-exec-ops` 注明 `jmsx_relay_dir` 回执字段是 `dest_asset` / `dest_path`。
-
-### 已知缺口
-
-
 ## [0.22.1] - 2026-12-13
 ### 变更
 - **依赖地板 `golang.org/x/net` 抬到 v0.64.0**（GO-2026-7051 的修复版 —— net/http 的
