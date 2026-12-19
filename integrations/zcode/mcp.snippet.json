@@ -1,5 +1,5 @@
 {
-  "_comment": "并进 ~/.zcode/cli/config.json 的 mcp.servers（不是整文件覆盖）。也可用 integrations/install.py --client zcode 自动合并。",
+  "_comment": "并进 ~/.zcode/cli/config.json 的 mcp.servers（不是整文件覆盖）。也可用 integrations install --client zcode 自动合并。",
   "jms-exec": {
     "command": "/absolute/path/to/jumpserver-exec",
     "args": [],

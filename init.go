@@ -21,6 +21,7 @@ import (
 	"github.com/oekit/pkg/cli"
 
 	"github.com/yi-nology/jumpserver-exec/cmd/doctor"
+	"github.com/yi-nology/jumpserver-exec/cmd/integrations"
 	"github.com/yi-nology/jumpserver-exec/cmd/tools"
 )
 
@@ -45,6 +46,7 @@ func dispatch() {
 			{Name: "doctor", Summary: "检查 koko 接线（不需要 MCP 会话）",
 				Aliases: []string{"--doctor", "-doctor"}, Run: doctor.Run},
 			{Name: "tools", Summary: "列出工具目录：名字、风险", Run: toolsRun},
+			{Name: "integrations", Summary: "接入 AI 客户端：install / build / octop（无需 Python）", Run: integrations.Run},
 		},
 	}
 	code := app.Run(context.Background(), os.Args[1:], os.Stdout, os.Stderr)

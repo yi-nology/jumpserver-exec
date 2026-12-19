@@ -141,8 +141,6 @@ jobs:
       - name: The tool table matches the registry
         run: python3 kit/script/check_tool_docs.py --policy internal/service/policy/policy.go --count 19 AGENTS.md README.md skills/
 
-      - name: Integration templates and installers
-        run: python3 integrations/test_integrations.py
 
   lint:
     name: Lint

@@ -3,7 +3,7 @@
 ## MCP 注册
 
 ```bash
-python3 integrations/install.py --client minimax --url https://jumpserver.example.com --write
+./bin/jumpserver-exec integrations install --client minimax --url https://jumpserver.example.com --write
 ```
 
 落点：`~/.minimax/mcp.json` 的 `mcpServers`，沿用面板已有条目的形状
@@ -13,7 +13,7 @@ python3 integrations/install.py --client minimax --url https://jumpserver.exampl
 ## 技能
 
 ```bash
-python3 integrations/build.py --binary ./bin/jumpserver-exec
+./bin/jumpserver-exec integrations build --binary ./bin/jumpserver-exec
 mkdir -p ~/.minimax/skills
 cp -R integrations/dist/minimax/skills/jms-exec-ops ~/.minimax/skills/
 ```

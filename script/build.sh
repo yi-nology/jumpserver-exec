@@ -51,7 +51,6 @@ echo "    产物：$BIN_DIR/$BIN_NAME"
 if [ "$RUN_TESTS" -eq 1 ]; then
   echo "==> 跑测试（-race：池的并发护栏与共享状态的竞态只有 race  detector 看得见）"
   go test -race ./...
-  python3 integrations/test_integrations.py
   echo "    全部通过"
 fi
 

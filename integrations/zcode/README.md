@@ -5,7 +5,7 @@
 ## A. 直接写 config.json（最快）
 
 ```bash
-python3 integrations/install.py --client zcode --url https://jumpserver.example.com --write
+./bin/jumpserver-exec integrations install --client zcode --url https://jumpserver.example.com --write
 ```
 
 落点：`~/.zcode/cli/config.json` 的 `mcp.servers.<server>`。也可手动把
@@ -14,7 +14,7 @@ python3 integrations/install.py --client zcode --url https://jumpserver.example.
 ## B. 插件（带技能 + MCP 注册）
 
 ```bash
-python3 integrations/build.py --binary ./bin/jumpserver-exec
+./bin/jumpserver-exec integrations build --binary ./bin/jumpserver-exec
 zcode plugins validate integrations/dist/zcode/marketplace
 zcode plugins marketplace add integrations/dist/zcode/marketplace
 zcode plugins install jms-exec-ops@jms-exec-local
@@ -28,7 +28,7 @@ zcode plugins list          # 确认名字后 enable
 
 ```bash
 JMS_HTTP_ADDR=127.0.0.1:8732 JMS_HTTP_TOKEN=... jumpserver-exec serve http
-python3 integrations/install.py --client zcode --transport http \
+./bin/jumpserver-exec integrations install --client zcode --transport http \
   --http-url http://127.0.0.1:8732/mcp --write
 ```
 
@@ -51,4 +51,4 @@ python3 integrations/verify.py --zcode-plugin integrations/dist/zcode/marketplac
 - config：恢复 `~/.zcode/cli/config.json.bak-*`，或删 `mcp.servers.jms-exec`
 - 插件：`zcode plugins uninstall jms-exec-ops`
 
-⚠️ `install.py` 会把 config.json 整体规范化写出（其它键保留），写入前先看备份。
+⚠️ `integrations install` 会把 config.json 整体规范化写出（其它键保留），写入前先看备份。

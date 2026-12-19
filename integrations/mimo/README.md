@@ -30,8 +30,8 @@ MiMo Desktop 的插件 = **清单（`mimo-plugin.json`）+ 技能目录 + MCP �
 
 ```bash
 ./script/build.sh
-python3 integrations/build.py --binary ./bin/jumpserver-exec     # 可选：产插件包
-python3 integrations/install.py --client mimo \
+./bin/jumpserver-exec integrations build --binary ./bin/jumpserver-exec     # 可选：产插件包
+./bin/jumpserver-exec integrations install --client mimo \
   --url http://10.10.30.41 \
   --write
 # token 在环境变量 JUMPSERVER_EXEC_TOKEN（见 server.json 的 token_env），或
@@ -48,10 +48,10 @@ python3 integrations/install.py --client mimo \
 - MCP 配置变更**只对新会话生效**；MiMo 里开个新对话即可用。
 - 自检：`jumpserver-exec --doctor`（对运行目录里的二进制跑也行）。
 
-## 2. 插件包（`build.py` 产物）
+## 2. 插件包（`integrations build` 产物）
 
 ```bash
-python3 integrations/build.py --binary ./bin/jumpserver-exec
+./bin/jumpserver-exec integrations build --binary ./bin/jumpserver-exec
 ```
 
 | 产物 | 用途 |

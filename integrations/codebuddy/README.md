@@ -5,7 +5,7 @@
 在项目根运行：
 
 ```bash
-python3 integrations/install.py --client codebuddy --url https://jumpserver.example.com --write
+./bin/jumpserver-exec integrations install --client codebuddy --url https://jumpserver.example.com --write
 ```
 
 落点：`<项目>/.mcp.json` 的 `mcpServers`。CodeBuddy 的加载顺序是 plugin 根
@@ -19,9 +19,9 @@ CLI 把 `~/.codebuddy.json` 分成两个 scope（源码 `getMcpFilePath` 已核�
 - **LOCAL**：`projects.<项目绝对路径>.mcpServers` —— 只对当前项目生效
 
 ```bash
-python3 integrations/install.py --client codebuddy --scope user \
+./bin/jumpserver-exec integrations install --client codebuddy --scope user \
   --url https://jumpserver.example.com --write    # 顶层 mcpServers
-python3 integrations/install.py --client codebuddy --scope local \
+./bin/jumpserver-exec integrations install --client codebuddy --scope local \
   --url https://jumpserver.example.com --write    # projects.<cwd>.mcpServers
 ```
 
@@ -31,7 +31,7 @@ python3 integrations/install.py --client codebuddy --scope local \
 ## C. 插件
 
 ```bash
-python3 integrations/build.py --binary ./bin/jumpserver-exec
+./bin/jumpserver-exec integrations build --binary ./bin/jumpserver-exec
 ```
 
 产物是**本地市场** `integrations/dist/codebuddy/marketplace/`：
@@ -58,7 +58,7 @@ codebuddy plugin install jms-exec-ops@jms-exec-local
 
 项目级 `.mcp.json` 的 HTTP 条目用 **`"type": "streamable-http"`**（不是 `http`；CLI 会把
 `streamable-http`/`streamablehttp`/`streamable_http` 归一为 `http`）。
-插件 `mcp.json` 目前只注册 stdio；要 HTTP 用项目级配置或 `install.py --transport http`。
+插件 `mcp.json` 目前只注册 stdio；要 HTTP 用项目级配置或 `integrations install --transport http`。
 
 ## 验证
 

@@ -6,6 +6,10 @@
 ## [Unreleased]
 
 ### 变更
+- **集成安装与打包切换为 Go 子命令**：`install.py` / `build.py` / `octop/build.py` / `test_integrations.py`
+  收编进底座 `pkg/integrations`，由 `jumpserver-exec integrations install|build|octop` 直接提供（零 Python 依赖，
+  测试随 `go test ./...` 运行）；与 Python 版差分对拍确认安装结果与产物集合一致。
+  `verify.py` / `octop/verify.py` 保留 Python 作跨 SDK 互操作验证。
 
 ### 新增
 

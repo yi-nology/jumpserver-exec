@@ -158,7 +158,7 @@ python3 -m venv /tmp/octop-venv
 什么时候用哪个 `jmsx_*`、长输出怎么取、后台任务怎么管。
 
 ```bash
-python3 integrations/octop/build.py          # 产物在 ./bin/octop-market/
+./bin/jumpserver-exec integrations octop          # 产物在 ./bin/octop-market/
 # CLI 收「目录」，不收本地 zip 路径：
 octop plugin install ./bin/octop-market/stage/jms-exec-ops
 octop plugin reload
@@ -188,11 +188,11 @@ octop plugin reload
 
 ## 9. 公开市场上架
 
-本文交付的是**可安装的包与私有市场素材**（`integrations/octop/build.py` 会生成
+本文交付的是**可安装的包与私有市场素材**（`integrations octop` 会生成
 `octop/market/...` 与 `api/market/*`，无扩展名 —— Octop 请求的就是这个路径）。
 可以用 `OCTOP_PORTAL_ORIGIN` / `OCTOP_MARKET_REMOTE_ORIGIN` 指向内网静态站。
 
 ⚠️ 构建时**必须**把安装包源站传给 `--download-origin`（默认 `127.0.0.1:9000` 只适合
-本机测试）：`python3 integrations/octop/build.py --download-origin "$OCTOP_MARKET_REMOTE_ORIGIN"`。
+本机测试）：`./bin/jumpserver-exec integrations octop --download-origin "$OCTOP_MARKET_REMOTE_ORIGIN"`。
 两个仓 `--out` 到同一个市场根目录时，`api/market/plugins` 会按 id 合并，不会互相覆盖。
 上架 octop.cloud 公共市场是另一套审核/提交流程，不在本仓范围内。
