@@ -6,10 +6,6 @@
 ## [Unreleased]
 
 ### 变更
-- **集成安装与打包切换为 Go 子命令**：`install.py` / `build.py` / `octop/build.py` / `test_integrations.py`
-  收编进底座 `pkg/integrations`，由 `jumpserver-exec integrations install|build|octop` 直接提供（零 Python 依赖，
-  测试随 `go test ./...` 运行）；与 Python 版差分对拍确认安装结果与产物集合一致。
-  `verify.py` / `octop/verify.py` 保留 Python 作跨 SDK 互操作验证。
 
 ### 新增
 
@@ -17,6 +13,12 @@
 
 ### 已知缺口
 
+## [0.24.0] - 2026-12-20
+### 变更
+- **集成安装与打包切换为 Go 子命令**：`install.py` / `build.py` / `octop/build.py` / `test_integrations.py`
+  收编进底座 `pkg/integrations`，由 `jumpserver-exec integrations install|build|octop` 直接提供（零 Python 依赖，
+  测试随 `go test ./...` 运行）；与 Python 版差分对拍确认安装结果与产物集合一致。
+  `verify.py` / `octop/verify.py` 保留 Python 作跨 SDK 互操作验证。
 ## [0.23.0] - 2026-12-19
 ### 变更
 - **MCP Go SDK `v1.8.0` → `v1.9.1`**（底座抬 `v0.18.0`，同步 `script/restore-go-modcache.sh`）。
