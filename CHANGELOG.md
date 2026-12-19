@@ -10,6 +10,12 @@
 ### 新增
 
 ### 修复
+- **MiMo 插件命名去重**：`mcp_id` 从 `exec` 改为 `mcp`，工具前缀由
+  `jumpserver-exec_exec_jmsx_*` 改为 `jumpserver-exec_mcp_jmsx_*`；MiMo 二进制
+  运行目录从归档仓的 `~/.local/jms-runtime` 改为独立的
+  `~/.local/jumpserver-exec-mimo-runtime`（避免被 `publish-mcp.py` 的保留策略误删）。
+- `integrations/test_integrations.py` 补 MiMo 清单与安装用例，并接入 `script/build.sh`
+  与 CI `tooldocs` job。
 - `README.md` 补回漏写的 `jmsx_pool_status` 行；§2.2 MCP 服务名示例从
   `jumpserver-exec` 统一为全仓约定 `jms-exec`（与二进制名区分），并补多实例命名说明。
 - `AGENTS.md` 去掉未闭合的 `<!-- tools:exec -->` 标记；CI 的 `check_tool_docs.py`

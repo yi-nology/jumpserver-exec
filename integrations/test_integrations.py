@@ -104,6 +104,10 @@ class ShapeTest(unittest.TestCase):
             self.assertLessEqual(set(field), {"type", "title", "description", "sensitive"})
         mcp = json.loads((HERE / "codebuddy/plugin/mcp.json").read_text())
         self.assertEqual(list(mcp["mcpServers"]), [MANIFEST["server_name"]])
+        mimo = json.loads((HERE / "mimo/plugin/mimo-plugin.json").read_text())
+        self.assertEqual(mimo["id"], MANIFEST["mimo"]["plugin_id"])
+        self.assertEqual(MANIFEST["mimo"]["mcp_id"], "mcp")
+        self.assertEqual([c["id"] for c in mimo["components"]["mcp"]], ["mcp"])
 
 class BuildTest(unittest.TestCase):
     def test_build_outputs(self) -> None:
@@ -348,6 +352,38 @@ class ReviewFixTest(unittest.TestCase):
                                  "--env", "API_KEY=sk-live-123")
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertNotIn("sk-live-123", proc.stdout)
+
+    def test_mimo_install_uses_mcp_key_and_split_runtime(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            fake_bin = base / MANIFEST["binary_name"]
+            fake_bin.write_text("#!/bin/sh\necho 0.0.0-test\n", encoding="utf-8")
+            fake_bin.chmod(0o755)
+            config = base / "mimocode.jsonc"
+            config.write_text("{}", encoding="utf-8")
+            ext = base / "extensions.json"
+            ext.write_text(json.dumps({"schema": 1, "generation": 1, "extensions": []}), encoding="utf-8")
+            proc = run([
+                sys.executable, str(INSTALL), "--client", "mimo",
+                "--url", "https://jms.example.com", "--binary", str(fake_bin),
+                "--config", str(config),
+                "--mimo-skills-root", str(base / "skills"),
+                "--mimo-extensions", str(ext),
+                "--mimo-runtime-root", str(base / "runtime"),
+                "--write",
+            ])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            plugin = MANIFEST["mimo"]["plugin_id"]
+            expected_key = f"{plugin}:mcp"
+            doc = json.loads(config.read_text(encoding="utf-8"))
+            self.assertIn(expected_key, doc["mcp"])
+            self.assertNotIn(f"{plugin}:exec", doc["mcp"])
+            self.assertNotIn(f"{plugin}:mgmt", doc["mcp"])
+            reg = json.loads(ext.read_text(encoding="utf-8"))
+            entry = next(e for e in reg["extensions"] if e["id"] == plugin)
+            self.assertEqual(entry["placements"]["mcpKeys"], [expected_key])
+            installed = base / "runtime" / MANIFEST["binary_name"] / "0.0.0-test" / MANIFEST["binary_name"]
+            self.assertTrue(installed.is_file())
 
 
 if __name__ == "__main__":

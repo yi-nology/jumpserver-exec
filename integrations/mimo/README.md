@@ -19,7 +19,11 @@ MiMo Desktop 的插件 = **清单（`mimo-plugin.json`）+ 技能目录 + MCP �
 ~/.config/mimocode/mimocode.jsonc        ← mcp.<插件id>:<mcpid> 条目
 ~/.config/mimocode/skills/<插件id>/<技能id>/  ← 技能（MiMoCode 全局技能根）
 ~/Library/Application Support/Xiaomi MiMo/extensions.json  ← 插件登记（macOS）
-~/.local/jms-runtime/<二进制>/<版本>/      ← 二进制的版本化运行目录
+~/.local/jumpserver-exec-mimo-runtime/<二进制>/<版本>/  ← 二进制的版本化运行目录
+
+工具命名：MiMo 的 MCP 键是 `<插件id>:<mcpid>`（本插件为 `jumpserver-exec:mcp`），
+工具前缀为 `jumpserver-exec_mcp_jmsx_*`。`mcp_id` 固定用 `mcp`，不再用 `exec`——
+后者会拼出 `jumpserver-exec_exec_jmsx_exec` 这种重复段。
 ```
 
 ## 1. 本地安装（本机用）
@@ -37,7 +41,7 @@ python3 integrations/install.py --client mimo \
 - 默认 **dry-run**，`--write` 才落盘；写前备份（`*.bak-<UTC>`，0600）。
 - 额外的 stdio 变量用 `--env KEY=VALUE` 传（如 `JMS_BASTION_HOST` / `JMS_KOKO_USER`
   / `JMS_KOKO_KEY` / `JMS_READ_ONLY`）。
-- 二进制按**版本目录**落位（`~/.local/jms-runtime/jumpserver-exec/<版本>/`）：
+- 二进制按**版本目录**落位（`~/.local/jumpserver-exec-mimo-runtime/jumpserver-exec/<版本>/`）：
   同版本同内容幂等跳过；同版本不同内容会拒装（防止原地覆盖运行中的二进制被
   SIGKILL —— 见 docs/DEVELOPMENT.md 的坑）。
 - `mimocode.jsonc` 若含注释，脚本只打印条目、拒绝写回（保注释），按提示手工合并。

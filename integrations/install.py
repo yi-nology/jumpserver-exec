@@ -46,12 +46,16 @@ CLIENTS = {
 MIMO_META = HERE / "mimo" / "plugin" / "mimo-plugin.json"
 MIMO_SKILLS_ROOT = Path.home() / ".config" / "mimocode" / "skills"
 MIMO_EXTENSIONS = (Path.home() / "Library" / "Application Support" / "Xiaomi MiMo" / "extensions.json")
-MIMO_RUNTIME_ROOT = Path.home() / ".local" / "jms-runtime"
+# 独立于归档单体仓的 ~/.local/jms-runtime，也独立于 publish-mcp.py 的
+# ~/.local/jumpserver-exec-runtime（后者按时间戳只留最近 3 份，会误删版本目录）。
+MIMO_RUNTIME_ROOT = Path.home() / ".local" / "jumpserver-exec-mimo-runtime"
 
 
 def _mimo_ids() -> tuple[str, str]:
     plugin = MANIFEST.get("mimo", {}).get("plugin_id", MANIFEST["binary_name"])
-    mcp = MANIFEST.get("mimo", {}).get("mcp_id", "exec" if "exec" in MANIFEST["binary_name"] else "mgmt")
+    # mcp_id 固定为 mcp：plugin_id 已是唯一插件键，再用 exec 会拼出
+    # jumpserver-exec_exec_jmsx_exec 这种重复段。
+    mcp = MANIFEST.get("mimo", {}).get("mcp_id", "mcp")
     return plugin, mcp
 
 
@@ -339,7 +343,7 @@ def main() -> int:
     parser.add_argument("--mimo-extensions", default=str(MIMO_EXTENSIONS),
                         help="mimo: 扩展注册表路径（传空串跳过登记）")
     parser.add_argument("--mimo-runtime-root", default=str(MIMO_RUNTIME_ROOT),
-                        help="mimo: 二进制运行目录根（默认 ~/.local/jms-runtime）")
+                        help="mimo: 二进制运行目录根（默认 ~/.local/jumpserver-exec-mimo-runtime）")
     args = parser.parse_args()
 
     if not args.client:
