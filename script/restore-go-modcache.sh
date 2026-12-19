@@ -87,7 +87,7 @@ MODULES=(
   "github.com/tidwall/match@v1.2.0"
   "github.com/tidwall/pretty@v1.3.0"
   "github.com/twitchyliquid64/golang-asm@v0.15.1"
-  "github.com/yi-nology/jumpserver-kit@v0.17.3"
+  "github.com/yi-nology/jumpserver-kit@v0.18.0"
   "github.com/yosida95/uritemplate/v3@v3.0.2"
   "go.yaml.in/yaml/v3@v3.0.6"
   "golang.org/x/arch@v0.33.0"
