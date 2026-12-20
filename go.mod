@@ -15,7 +15,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/oekit/concurrency v0.52.0
 	github.com/oekit/logx v0.16.0
-	github.com/oekit/network v0.16.0
+	github.com/oekit/network v0.17.0
 	github.com/oekit/pkg v0.85.0
 	github.com/yi-nology/jumpserver-kit v0.20.2
 	golang.org/x/crypto v0.62.0
