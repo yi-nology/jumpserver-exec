@@ -6,7 +6,6 @@
 ## [Unreleased]
 
 ### 变更
-- `google.golang.org/grpc` `v1.85.0` → `v1.86.0`（随底座 `v0.20.1`：修 `ServeHTTP` 无界缓冲安全问题与 `v1.85.0` `ClientConn.Close()` 挂死回归，gzip 解压提速约 30%）。
 
 ### 新增
 
@@ -14,6 +13,9 @@
 
 ### 已知缺口
 
+## [0.25.1] - 2026-12-20
+### 变更
+- `google.golang.org/grpc` `v1.85.0` → `v1.86.0`（随底座 `v0.20.1`：修 `ServeHTTP` 无界缓冲安全问题与 `v1.85.0` `ClientConn.Close()` 挂死回归，gzip 解压提速约 30%）。
 ## [0.25.0] - 2026-12-20
 ### 变更
 - **全量升级依赖地板**（随底座 `v0.20.0`）：`guardx v0.34.0`（permgate 派发器解包单源化）、`tools v0.21.0`、`mvdan.cc/sh/v3 v3.15.0`、`jsonschema-go v0.4.4`、`golang.org/x/crypto v0.62.0`、`x/net v0.65.0`、`x/sys v0.51.0` 等，同步 `script/restore-go-modcache.sh`。
