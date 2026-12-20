@@ -6,9 +6,19 @@
 ## [Unreleased]
 
 ### 变更
+
+### 新增
+
+### 修复
+
+### 已知缺口
+
+## [0.25.3] - 2026-12-20
+### 变更
 - **koko settle 扫描去正则化（性能）**：`internal/repository/koko/screen.go` 的
   `scanNumbered` / `resultSignature` / `stripANSI` /
-  `cleanFrameColumns` 从 regexp 改为手写扫描、草稿切片复用，且空格标记（``）
+  `cleanFrameColumns` 从 regexp 改为手写扫描、草稿切片复用，且空格标记（`
+`）
   延迟到最终采纳的行才还原（每轮轮询 ~1200 次 ReplaceAll → ~40 次）：
   - `BenchmarkScanNumbered`：3.56 ms → 0.26 ms（约 13.6×），分配 16923 → 74 次、
     620 KB → 10 KB；
@@ -17,13 +27,6 @@
   - 新增 `screen_opt_test.go` 差分测试钉住手写实现与原正则 / hash/fnv 等价；
   - `transfer.go` 的 base64 回读 `enc +=` 改 `strings.Builder`（消除 O(n²)），
     分列复用同一手写切列。
-
-### 新增
-
-### 修复
-
-### 已知缺口
-
 ## [0.25.2] - 2026-12-20
 ### 变更
 - `internal/repository/koko/transfer.go` 的 base64 分块上传命令改走 `shellx.Quote`
