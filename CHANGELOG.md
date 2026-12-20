@@ -6,11 +6,6 @@
 ## [Unreleased]
 
 ### 变更
-- `internal/repository/koko/transfer.go` 的 base64 分块上传命令改走 `shellx.Quote`
-  （与其它路径一致的 shell 引号单源），不再手写单引号包裹。
-- `pool_test.go` 的恒真假断言修复（`poolKey(x) != poolKey(x)` 恒为 false）：
-  改为对两次调用的结果变量断言稳定性；`tui_v5_walk_test.go` 删除未使用的
-  `newKokoFeed` / `newKokoFeedKeepEmpty`。
 
 ### 新增
 
@@ -18,6 +13,13 @@
 
 ### 已知缺口
 
+## [0.25.2] - 2026-12-20
+### 变更
+- `internal/repository/koko/transfer.go` 的 base64 分块上传命令改走 `shellx.Quote`
+  （与其它路径一致的 shell 引号单源），不再手写单引号包裹。
+- `pool_test.go` 的恒真假断言修复（`poolKey(x) != poolKey(x)` 恒为 false）：
+  改为对两次调用的结果变量断言稳定性；`tui_v5_walk_test.go` 删除未使用的
+  `newKokoFeed` / `newKokoFeedKeepEmpty`。
 ## [0.25.1] - 2026-12-20
 ### 变更
 - `google.golang.org/grpc` `v1.85.0` → `v1.86.0`（随底座 `v0.20.1`：修 `ServeHTTP` 无界缓冲安全问题与 `v1.85.0` `ClientConn.Close()` 挂死回归，gzip 解压提速约 30%）。
