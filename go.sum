@@ -169,6 +169,8 @@ github.com/twitchyliquid64/golang-asm v0.15.1 h1:SU5vSMR7hnwNxj24w34ZyCi/FmDZTkS
 github.com/twitchyliquid64/golang-asm v0.15.1/go.mod h1:a1lVb/DtPvCB8fslRZhAngC2+aY1QWCk3Cedj/Gdt08=
 github.com/yi-nology/jumpserver-kit v0.19.1 h1:scAQY/tgzOMVolt21FxM1+yS+lS0j7lPp3X+txQFq2g=
 github.com/yi-nology/jumpserver-kit v0.19.1/go.mod h1:9sEZC+ka56AFrFOjYhEA96JqlbBci7/Uec4HGix5cXE=
+github.com/yi-nology/jumpserver-kit v0.20.0 h1:OUIbHLO2OIDsgni+WOTE9vsdwG2+S3274jW3AqGpW5o=
+github.com/yi-nology/jumpserver-kit v0.20.0/go.mod h1:RZxldWDKD80LKOXhlejhxETL1duTiK8QQ/AwtoNXfTw=
 github.com/yosida95/uritemplate/v3 v3.0.2 h1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=
 github.com/yosida95/uritemplate/v3 v3.0.2/go.mod h1:ILOh0sOhIJR3+L/8afwt/kE++YT040gmv5BQTMR2HP4=
 github.com/yuin/goldmark v1.2.1/go.mod h1:3hX8gzYuyVAZsxl0MRgGTJEmQBFcNTphYh9decYSb74=
