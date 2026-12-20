@@ -806,9 +806,10 @@ func (s *Session) putBytesOverBase64(data []byte, remotePath string, timeout tim
 		if end > len(enc) {
 			end = len(enc)
 		}
-		// base64 has no shell metacharacters, but the single quotes still
-		// guard against an empty chunk degenerating into a bare quote.
-		cmd := fmt.Sprintf("printf '%%s' '%s' >> %s", enc[off:end], qTmp)
+		// Through shellx.Quote (the same quoting every other path uses)
+		// rather than hand-wrapped single quotes: an empty chunk must still
+		// be one (empty) argument, not a bare quote pair.
+		cmd := fmt.Sprintf("printf '%%s' %s >> %s", shellx.Quote(enc[off:end]), qTmp)
 		if _, _, _, err := s.Run(cmd, timeout); err != nil {
 			s.Run(fmt.Sprintf("rm -f %s", qTmp), timeout)
 			return nil, fmt.Errorf("chunk %d/%d: %w", chunks+1, total, err)

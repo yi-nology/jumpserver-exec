@@ -256,8 +256,9 @@ func TestEntriesDescribeThePool(t *testing.T) {
 // one connection — otherwise the machine carries two sshd sessions and the
 // second buys nothing.
 func TestTheKeyIsTheResolvedAssetNotTheSpelling(t *testing.T) {
-	if poolKey("asset-uuid", "acct") != poolKey("asset-uuid", "acct") {
-		t.Fatal("the key is not stable")
+	k1, k2 := poolKey("asset-uuid", "acct"), poolKey("asset-uuid", "acct")
+	if k1 != k2 {
+		t.Fatalf("the key is not stable: %q != %q", k1, k2)
 	}
 	if poolKey("asset-uuid", "acct") == poolKey("asset-uuid", "other") {
 		t.Error("two accounts share a key")

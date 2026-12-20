@@ -62,16 +62,6 @@ type kokoFeed struct {
 	seen      []string
 }
 
-func newKokoFeed(r io.Reader) *kokoFeed {
-	return newKokoFeedMode(r, false)
-}
-
-// newKokoFeedKeepEmpty surfaces a bare Enter as an empty line: the old TUI
-// flow sends Enter alone to select a row/account.
-func newKokoFeedKeepEmpty(r io.Reader) *kokoFeed {
-	return newKokoFeedMode(r, true)
-}
-
 func newKokoFeedMode(r io.Reader, keepEmpty bool) *kokoFeed {
 	f := &kokoFeed{ch: make(chan string, 16), err: make(chan error, 1), keepEmpty: keepEmpty}
 	go func() {
