@@ -6,6 +6,7 @@
 ## [Unreleased]
 
 ### 变更
+- `google.golang.org/grpc` `v1.85.0` → `v1.86.0`（随底座 `v0.20.1`：修 `ServeHTTP` 无界缓冲安全问题与 `v1.85.0` `ClientConn.Close()` 挂死回归，gzip 解压提速约 30%）。
 
 ### 新增
 
