@@ -6,7 +6,6 @@
 ## [Unreleased]
 
 ### 变更
-- **依赖地板追平**：`oekit/pkg` `v0.82.0` → `v0.84.0`、`oekit/kitex` → `v0.12.0`，同步 `script/restore-go-modcache.sh`；无业务行为变化。
 
 ### 新增
 
@@ -14,6 +13,9 @@
 
 ### 已知缺口
 
+## [0.24.1] - 2026-12-20
+### 变更
+- **依赖地板追平**：`oekit/pkg` `v0.82.0` → `v0.84.0`、`oekit/kitex` → `v0.12.0`，同步 `script/restore-go-modcache.sh`；无业务行为变化。
 ## [0.24.0] - 2026-12-20
 ### 变更
 - **集成安装与打包切换为 Go 子命令**：`install.py` / `build.py` / `octop/build.py` / `test_integrations.py`
