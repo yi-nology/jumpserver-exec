@@ -1121,19 +1121,19 @@ func (k *Koko) readEncoded(remotePath string, skip, count int64, timeout time.Du
 		return "", err
 	}
 
-	enc := ""
+	var enc strings.Builder
 	for _, col := range splitLines(b64Out) {
-		for _, part := range frameSplit.Split(col, -1) {
+		for _, part := range appendFrameColumns(nil, col) {
 			if chunk, ok := strings.CutPrefix(strings.TrimSpace(part), b64Mark); ok {
-				enc += chunk
+				enc.WriteString(chunk)
 			}
 		}
 	}
-	if enc == "" {
+	if enc.Len() == 0 {
 		return "", fmt.Errorf("no encoded rows came back for %d bytes at offset %d of %s",
 			count, skip, remotePath)
 	}
-	return enc, nil
+	return enc.String(), nil
 }
 
 // b64Mark prefixes every row of the encoded payload so reassembly can pick the

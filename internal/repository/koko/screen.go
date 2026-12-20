@@ -16,11 +16,11 @@ package koko
 // that sit between columns.
 
 import (
+	"cmp"
 	"fmt"
-	"hash/fnv"
 	"math/rand"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -235,12 +235,27 @@ func stripScaffolding(s, command string) string {
 // and the parse handed back an empty line.
 func resultSignature(s string, m marks, minEpoch int) (rows int, code int, fingerprint uint64) {
 	r, c, _ := scanNumbered(s, m, minEpoch)
-	h := fnv.New64a()
+	h := fnvOffset64
 	for _, line := range r {
-		_, _ = h.Write([]byte(line))
-		_, _ = h.Write([]byte{0})
+		h = fnv1a64(h, line)
+		h *= fnvPrime64 // the 0 separator byte between lines
 	}
-	return len(r), c, h.Sum64()
+	return len(r), c, h
+}
+
+// FNV-1a 64-bit, the same constants hash/fnv's New64a uses — written out so
+// the signature folds each line's bytes with no []byte conversion per line.
+const (
+	fnvOffset64 uint64 = 14695981039346656037
+	fnvPrime64  uint64 = 1099511628211
+)
+
+func fnv1a64(h uint64, s string) uint64 {
+	for i := 0; i < len(s); i++ {
+		h ^= uint64(s[i])
+		h *= fnvPrime64
+	}
+	return h
 }
 
 // parseOutput reconstructs the command result from the captured screen.
@@ -272,8 +287,19 @@ func scanNumbered(s string, m marks, minEpoch int) ([]string, int, bool) {
 	seen := map[int]int{}
 	code := -1
 
+	// Scratch reused across lines and columns: the scan runs for every
+	// painted row of every settle poll, so a fresh slice per line was pure
+	// garbage.
+	var cols []string
+	type cand struct {
+		start int         // where the row's prefix begins, in col
+		pos   numberedPos // the match, as offsets within col[start:]
+	}
+	var ours []cand
+
 	for line := range strings.SplitSeq(s, "\n") {
-		for _, col := range cleanFrameColumns(line) {
+		cols = appendRawFrameColumns(cols[:0], line)
+		for _, col := range cols {
 			// The candidates that are rows of THIS command. The ones that
 			// are not — a piece of the output that happens to look like
 			// a row, a row of an earlier command — are neither reported
@@ -284,20 +310,15 @@ func scanNumbered(s string, m marks, minEpoch int) ([]string, int, bool) {
 			// would turn "a fragment took the row's place" into "the row
 			// is gone" — the same wrong answer in the other direction.
 			//
-			// The walk is ONE regex pass per candidate (submatch indexes,
-			// not strings): this scan is the hot loop of the settle poll,
-			// which re-scans the whole capture every 250 ms, and the
-			// submatch-strings form costs three scans of the same text
-			// where one suffices.
-			type cand struct {
-				start int   // where the row's prefix begins, in col
-				loc   []int // numberedLine.FindStringSubmatchIndex on col[start:]
-			}
-			var ours []cand
+			// The walk is ONE allocation-free match per candidate
+			// (matchNumberedAt, the hand-written form of numberedLine):
+			// this scan is the hot loop of the settle poll, which re-scans
+			// the whole capture every 250 ms.
+			ours = ours[:0]
 			for i := 0; i < len(col); {
 				end := segmentEnd(col, i)
-				if loc := numberedLine.FindStringSubmatchIndex(col[i:end]); loc != nil && rowIsOursAt(col, i, loc, minEpoch) {
-					ours = append(ours, cand{i, loc})
+				if pos, ok := matchNumberedAt(col[i:end]); ok && rowIsOursAt(col, i, pos, minEpoch) {
+					ours = append(ours, cand{i, pos})
 				}
 				i = end
 			}
@@ -313,20 +334,20 @@ func scanNumbered(s string, m marks, minEpoch int) ([]string, int, bool) {
 				} else if cm := cursorMoveIndex(col[start:]); cm >= 0 {
 					end = start + cm
 				}
-				text := stripANSI(col[start+c.loc[6] : end])
+				text := stripANSI(col[start+c.pos.textStart : end])
 				// The sort key: epoch*lineEpochStride+idx when the row
 				// carries an epoch, the plain number otherwise (the
 				// epochless form only survives when the caller does not
 				// know the epoch — minEpoch == 0 — which is the tests).
 				// Sorting numerically on it keeps every command in order
 				// while making the numbering unique across the session.
-				ep, errEp := strconv.Atoi(col[start+c.loc[2] : start+c.loc[3]])
+				ep, errEp := strconv.Atoi(col[start+c.pos.epochStart : start+c.pos.epochEnd])
 				idx := 0
-				if c.loc[4] >= 0 {
-					idx, _ = strconv.Atoi(col[start+c.loc[4] : start+c.loc[5]])
+				if c.pos.idxStart >= 0 {
+					idx, _ = strconv.Atoi(col[start+c.pos.idxStart : start+c.pos.idxEnd])
 				}
 				n := ep
-				if c.loc[4] >= 0 && errEp == nil {
+				if c.pos.idxStart >= 0 && errEp == nil {
 					n = ep*lineEpochStride + idx
 				}
 				if rc, ok := strings.CutPrefix(text, m.rc); ok {
@@ -351,10 +372,10 @@ func scanNumbered(s string, m marks, minEpoch int) ([]string, int, bool) {
 				// empty paint made the command's output come back as "" — the
 				// symptom being a command whose output was empty even though
 				// it had plainly run.
-				trimmed := strings.TrimLeft(text, " ")
-				if pos, ok := seen[n]; ok {
-					if len(trimmed) > len(rows[pos].t) {
-						rows[pos].t = trimmed
+				trimmed := strings.TrimLeft(text, " "+spaceMark)
+				if at, ok := seen[n]; ok {
+					if len(trimmed) > len(rows[at].t) {
+						rows[at].t = trimmed
 					}
 					continue
 				}
@@ -364,10 +385,10 @@ func scanNumbered(s string, m marks, minEpoch int) ([]string, int, bool) {
 		}
 	}
 
-	sort.SliceStable(rows, func(i, j int) bool { return rows[i].n < rows[j].n })
+	slices.SortStableFunc(rows, func(a, b row) int { return cmp.Compare(a.n, b.n) })
 	out := make([]string, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, r.t)
+		out = append(out, restoreSpaces(r.t))
 	}
 
 	// The pane is only as tall as the PTY, so a long result is cut off at the
@@ -415,7 +436,6 @@ func parseOutput(s string, m marks, minEpoch int) (string, int, bool, error) {
 //
 // So a row is not a line of output; it is a set of columns, and the `cat -n`
 // numbering injected by Exec is what puts them back in order.
-var frameSplit = regexp.MustCompile(`[│┃║]+`)
 
 // rowCandidate is a place in a column where a numbered row may start.
 type rowCandidate struct {
@@ -438,17 +458,149 @@ func cursorMoveIndex(s string) int {
 	return loc[0]
 }
 
+// frameBarLen returns 3 when a tmux frame bar rune (│, ┃ or ║ — all
+// three-byte UTF-8 starting with 0xE2) starts at s[i], and 0 otherwise.
+func frameBarLen(s string, i int) int {
+	if i+2 < len(s) && s[i] == 0xE2 {
+		b1, b2 := s[i+1], s[i+2]
+		if (b1 == 0x94 && (b2 == 0x82 || b2 == 0x83)) || (b1 == 0x95 && b2 == 0x91) {
+			return 3
+		}
+	}
+	return 0
+}
+
+// appendFrameColumns appends the non-empty columns of one painted row to dst,
+// splitting on runs of frame bars (│ ┃ ║) without a regexp. This runs for
+// every painted line of every settle poll — the regexp Split and its
+// per-column allocations were most of the scan's garbage.
+const (
+	frameTrimCutset  = " ─━╭╮╰╯╔╗╚╝┌┐└┘\t"
+	frameDecorCutset = "─━═╭╮╰╯╔╗╚╝┌┐└┘ "
+	// The raw cutsets add the space mark: an unreplaced mark stands for a
+	// space, so trimming has to treat it as one.
+	frameRawTrimCutset  = frameTrimCutset + spaceMark
+	frameRawDecorCutset = frameDecorCutset + spaceMark
+)
+
+func appendFrameColumns(dst []string, row string) []string {
+	return appendFrameColumnsMode(dst, row, true)
+}
+
+// appendRawFrameColumns is the settle scan's form: space marks (\x1e) stay
+// in place instead of being restored to a fresh string per column. The scan
+// sees the same rows painted again on every repaint (a 60-row result can
+// arrive in ~30 repaints), so restoring only the rows actually kept turns
+// ~1200 allocations per poll into ~40.
+func appendRawFrameColumns(dst []string, row string) []string {
+	return appendFrameColumnsMode(dst, row, false)
+}
+
+func appendFrameColumnsMode(dst []string, row string, restore bool) []string {
+	start := 0
+	for i := 0; i < len(row); {
+		if frameBarLen(row, i) == 0 {
+			i++
+			continue
+		}
+		dst = appendFrameColumn(dst, row[start:i], restore)
+		for i < len(row) && frameBarLen(row, i) > 0 {
+			i += 3
+		}
+		start = i
+	}
+	return appendFrameColumn(dst, row[start:], restore)
+}
+
+// appendFrameColumn appends one trimmed column, or nothing when it is blank
+// or only frame decoration. A plain helper rather than a closure: the closure
+// captured dst and escaped to the heap once per painted line.
+func appendFrameColumn(dst []string, col string, restore bool) []string {
+	trim, decor := frameTrimCutset, frameDecorCutset
+	if restore {
+		if strings.IndexByte(col, spaceMark[0]) >= 0 {
+			col = strings.ReplaceAll(col, spaceMark, " ")
+		}
+	} else {
+		trim, decor = frameRawTrimCutset, frameRawDecorCutset
+	}
+	col = strings.Trim(col, trim)
+	if col == "" {
+		return dst
+	}
+	if strings.Trim(col, decor) == "" {
+		return dst
+	}
+	return append(dst, col)
+}
+
+// restoreSpaces turns the space marks back into spaces — only the rows that
+// survived the scan pay for it (see appendRawFrameColumns).
+func restoreSpaces(s string) string {
+	if strings.IndexByte(s, spaceMark[0]) < 0 {
+		return s
+	}
+	return strings.ReplaceAll(s, spaceMark, " ")
+}
+
+// numberedPos is the allocation-free form of numberedLine's submatch
+// indexes: byte offsets within the segment the match was attempted on.
+type numberedPos struct {
+	epochStart, epochEnd int
+	idxStart, idxEnd     int // idxStart < 0 when the "-<idx>" part is absent
+	textStart            int
+}
+
+// matchNumberedAt matches numberedLine at the start of s without the regexp
+// engine (optional leading whitespace, the epoch number, an optional
+// "-<idx>", '@', then the text). The settle scan runs one match per segment
+// of every painted row, and the submatch-index slice was one allocation per
+// candidate; a differential test pins this to numberedLine.
+func matchNumberedAt(s string) (numberedPos, bool) {
+	i := 0
+	for i < len(s) {
+		switch s[i] {
+		case ' ', '\t', '\n', '\f', '\r':
+			i++
+			continue
+		}
+		break
+	}
+	epochStart := i
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
+	}
+	if i == epochStart {
+		return numberedPos{}, false
+	}
+	epochEnd := i
+	idxStart, idxEnd := -1, -1
+	if i < len(s) && s[i] == '-' {
+		j := i + 1
+		for j < len(s) && s[j] >= '0' && s[j] <= '9' {
+			j++
+		}
+		if j > i+1 {
+			idxStart, idxEnd = i+1, j
+			i = j
+		}
+	}
+	if i >= len(s) || s[i] != '@' {
+		return numberedPos{}, false
+	}
+	return numberedPos{epochStart: epochStart, epochEnd: epochEnd, idxStart: idxStart, idxEnd: idxEnd, textStart: i + 1}, true
+}
+
 // rowIsOursAt says whether a numbered row belongs to this command.
 //
-// loc is numberedLine.FindStringSubmatchIndex's result on the segment that
-// starts at base in col; it is the index form of what rowIsOurs used to take
-// as strings, so the hot scan never materialises the submatch strings.
+// m is matchNumberedAt on the segment that starts at base in col (the index
+// form, so the hot scan never materialises submatch strings).
 //
 // Every row this tool writes carries the epoch of the command that wrote
-// it, so a row WITHOUT an epoch (group 2 absent) is not one of ours: it can
-// only be a piece of the output that happens to look like a row (a
-// colour-highlighted "2024@foo", say), and letting it in would replace the
-// real row with a fragment of the output — silently.
+// it, so a row WITHOUT an epoch (the optional -idx absent) is not one of
+// ours: it can only be a piece of the output that happens to look like a
+// row (a colour-highlighted "2024@foo", say), and letting it in would
+// replace the real row with a fragment of the output — silently.
 //
 // A row with an OLDER epoch belongs to an earlier command: it is scrollback
 // on the pane, not this answer.
@@ -456,11 +608,11 @@ func cursorMoveIndex(s string) int {
 // The plain form is still accepted when the caller does not know the epoch
 // (minEpoch == 0), which is the case in the tests that pin the shape of a
 // row.
-func rowIsOursAt(col string, base int, loc []int, minEpoch int) bool {
-	if loc[4] < 0 {
+func rowIsOursAt(col string, base int, m numberedPos, minEpoch int) bool {
+	if m.idxStart < 0 {
 		return minEpoch == 0
 	}
-	ep, err := strconv.Atoi(col[base+loc[2] : base+loc[3]])
+	ep, err := strconv.Atoi(col[base+m.epochStart : base+m.epochEnd])
 	return err == nil && ep >= minEpoch
 }
 
@@ -495,7 +647,7 @@ func numberedCandidates(col string) []rowCandidate {
 	var out []rowCandidate
 	for i := 0; i < len(col); {
 		end := segmentEnd(col, i)
-		if numberedLine.MatchString(col[i:end]) {
+		if _, ok := matchNumberedAt(col[i:end]); ok {
 			out = append(out, rowCandidate{start: i})
 		}
 		i = end
@@ -582,23 +734,10 @@ var numberedLine = regexp.MustCompile(`^\s*(\d+)(?:-(\d+))?@(.*)$`)
 
 // cleanFrame removes the frame decoration from a painted row and returns its
 // columns, each already trimmed.
+// cleanFrameColumns removes the frame decoration from a painted row and
+// returns its columns, each already trimmed.
 func cleanFrameColumns(row string) []string {
-	var out []string
-	for _, col := range frameSplit.Split(row, -1) {
-		// Restore spaces only after splitting on frame bars, and only then trim:
-		// while a space is still marked it is shielded from the Trim, which
-		// would otherwise eat the padding tmux added after each column.
-		col = strings.ReplaceAll(col, spaceMark, " ")
-		col = strings.Trim(col, " ─━╭╮╰╯╔╗╚╝┌┐└┘\t")
-		if col == "" {
-			continue
-		}
-		if strings.Trim(col, "─━═╭╮╰╯╔╗╚╝┌┐└┘ ") == "" {
-			continue
-		}
-		out = append(out, col)
-	}
-	return out
+	return appendFrameColumns(nil, row)
 }
 
 // Close exits the asset shell and tears the session down.
@@ -618,12 +757,72 @@ func cleanFrameColumns(row string) []string {
 // the trade is worth it — a dropped row is a lost answer, while this costs
 // three characters of an output that has to contain a raw escape to be
 // affected at all.
-var ansiRe = regexp.MustCompile(`\x1b\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][AB0]|\x1b[=>]`)
 
 func stripANSI(s string) string {
-	s = ansiRe.ReplaceAllString(s, "")
-	s = strings.ReplaceAll(s, "\r", "")
-	return s
+	if strings.IndexByte(s, 0x1b) < 0 && strings.IndexByte(s, '\r') < 0 {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); {
+		c := s[i]
+		if c == '\r' {
+			i++
+			continue
+		}
+		if c == 0x1b {
+			if n := ansiSeqLen(s[i:]); n > 0 {
+				i += n
+				continue
+			}
+		}
+		b.WriteByte(c)
+		i++
+	}
+	return b.String()
+}
+
+// ansiSeqLen returns the length of the ANSI escape sequence at the start of
+// s, or 0 when s does not begin one. It mirrors the shapes the old regexp
+// recognised: CSI (params, intermediates, final), OSC (to BEL or ST), the
+// charset selections ESC ( A|B|0 / ESC ) A|B|0, and ESC = / ESC >. A
+// malformed sequence is left in the text, the same way the regexp left it.
+func ansiSeqLen(s string) int {
+	if len(s) < 2 || s[0] != 0x1b {
+		return 0
+	}
+	switch s[1] {
+	case '[':
+		i := 2
+		for i < len(s) && s[i] >= 0x30 && s[i] <= 0x3f {
+			i++
+		}
+		for i < len(s) && s[i] >= 0x20 && s[i] <= 0x2f {
+			i++
+		}
+		if i < len(s) && s[i] >= 0x40 && s[i] <= 0x7e {
+			return i + 1
+		}
+		return 0
+	case ']':
+		for i := 2; i < len(s); i++ {
+			if s[i] == 0x07 {
+				return i + 1
+			}
+			if s[i] == 0x1b && i+1 < len(s) && s[i+1] == '\\' {
+				return i + 2
+			}
+		}
+		return 0
+	case '(', ')':
+		if len(s) >= 3 && (s[2] == 'A' || s[2] == 'B' || s[2] == '0') {
+			return 3
+		}
+		return 0
+	case '=', '>':
+		return 2
+	}
+	return 0
 }
 
 // tail is the LAST n characters of a string, after trimming the edges.
