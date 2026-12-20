@@ -6,6 +6,7 @@
 ## [Unreleased]
 
 ### 变更
+- **全量升级依赖地板**（随底座 `v0.20.0`）：`guardx v0.34.0`（permgate 派发器解包单源化）、`tools v0.21.0`、`mvdan.cc/sh/v3 v3.15.0`、`jsonschema-go v0.4.4`、`golang.org/x/crypto v0.62.0`、`x/net v0.65.0`、`x/sys v0.51.0` 等，同步 `script/restore-go-modcache.sh`。
 
 ### 新增
 
