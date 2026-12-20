@@ -16,7 +16,7 @@ require (
 	github.com/oekit/concurrency v0.51.0
 	github.com/oekit/logx v0.15.1
 	github.com/oekit/network v0.16.0
-	github.com/oekit/pkg v0.84.0
+	github.com/oekit/pkg v0.85.0
 	github.com/yi-nology/jumpserver-kit v0.20.1
 	golang.org/x/crypto v0.62.0
 )
@@ -73,7 +73,6 @@ require (
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261214173527-5f09e1c32006 // indirect
-	google.golang.org/grpc v1.86.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 	mvdan.cc/sh/v3 v3.15.0 // indirect
