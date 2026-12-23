@@ -7,19 +7,20 @@
 
 ### 变更
 
-- **底座抬到 kit v0.21.0**：doctor 的 `version` 行现在显示精确 release（如
-  `v5.2.1-ce (detected)`，取自免认证 `settings/public/open/` 探测，失败回退双探测），
-  配置与探测不一致时建议精确的 `JUMPSERVER_VERSION`；`JUMPSERVER_VERSION` 接受
-  `v5.3.0` / `v5.2.1-ce` 等精确版本并在启动时校验；
-- 5.3 才有的能力（Agent / MCP 审计、日志分类过滤）在 5.2.1 上是 absent、只知代次时是
-  unknown，委派凭据的 `MayPresent` 语义不变（未知仍按可用，保窄）。
-
 ### 新增
 
 ### 修复
 
 ### 已知缺口
 
+## [0.26.0] - 2026-12-23
+### 变更
+- **底座抬到 kit v0.21.0**：doctor 的 `version` 行现在显示精确 release（如
+  `v5.2.1-ce (detected)`，取自免认证 `settings/public/open/` 探测，失败回退双探测），
+  配置与探测不一致时建议精确的 `JUMPSERVER_VERSION`；`JUMPSERVER_VERSION` 接受
+  `v5.3.0` / `v5.2.1-ce` 等精确版本并在启动时校验；
+- 5.3 才有的能力（Agent / MCP 审计、日志分类过滤）在 5.2.1 上是 absent、只知代次时是
+  unknown，委派凭据的 `MayPresent` 语义不变（未知仍按可用，保窄）。
 ## [0.25.3] - 2026-12-20
 ### 变更
 - **koko settle 扫描去正则化（性能）**：`internal/repository/koko/screen.go` 的
