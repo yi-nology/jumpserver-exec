@@ -117,7 +117,7 @@ jumpserver-exec serve http
 `jms-exec` ⇒ 实际工具名是 `jms-exec_jmsx_exec`、`jms-exec_jmsx_exec_multi`、
 `jms-exec_jmsx_bg_start` … 技能与文档里用裸名指代，模型按实际带前缀的名字调用。
 
-⚠️ **不要一次挂两个 server**：执行面 19 个 + 管理面 97 个 = 116 个工具，部分模型
+⚠️ **不要一次挂两个 server**：执行面 19 个 + 管理面 100 个 = 119 个工具，部分模型
 会静默截断长工具列表。按任务分开挂（跑命令挂执行面，改配置挂管理面），或分两个
 专家。Octop 的自定义 MCP **不支持工具白名单**（源码里的归一化只保留
 transport/url/headers/command/args/env 等字段，`allowed_tools` 会被丢掉），只能
