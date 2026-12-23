@@ -399,6 +399,7 @@ jumpserver-exec doctor
   [OK  ] koko_port       jumpserver.example.com:2222 accepted a connection
   [OK  ] rest_client     the bastion API answered
   [OK  ] version         v5.2.1-ce (detected), delegation scheme: present
+  [OK  ] capabilities    chat_ai_delegation=present agent_mcp_audit=absent agent_mcp_clients=absent agent_log_category=absent security_overview=absent user_credentials=absent
   [OK  ] identity        connection tokens are minted as the delegated user "ai" (the account the sessions have always run as)
   [OK  ] connection_pool 0 connection(s) open; an idle one is closed after 2m0s. ...
   [OK  ] audit_trail     ~/.local/state/jumpserver-mgmt/audit (one JSONL file per process; read it with the jmsx_audit_query tool): N file(s), the oldest from <date>

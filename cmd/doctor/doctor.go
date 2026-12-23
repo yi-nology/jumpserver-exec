@@ -274,6 +274,17 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			detail += "; " + row.Advice
 		}
 		report(row.Status.String(), "version", detail)
+
+		// The release-gated capability states, same table the management
+		// plane's status/doctor shows. The exec plane itself works on every
+		// release; this row is informational (a 5.3-only feature is absent
+		// on an older deployment, unknown when the release could not be
+		// pinned) and does not change the exit code.
+		parts := make([]string, 0, 6)
+		for _, cs := range api.Profile(ctx).Capabilities() {
+			parts = append(parts, string(cs.Capability)+"="+cs.State.String())
+		}
+		report("ok", "capabilities", strings.Join(parts, " "))
 	}
 
 	// WHO the sessions are authorised as. This is the one thing an operator
