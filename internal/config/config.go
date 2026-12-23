@@ -242,9 +242,10 @@ type settings struct {
 	// factor. Optional: a deployment without MFA never asks for one.
 	OTP string `yaml:"otp" env:"JUMPSERVER_OTP"`
 
-	// Version says which JumpServer generation the deployment runs.
-	// "auto" detects it at the first call that needs the answer.
-	Version string `yaml:"version" env:"JUMPSERVER_VERSION" default:"auto" options:"v4,v5,auto"`
+	// Version says which JumpServer release the deployment runs: "auto",
+	// a generation ("v4", "v5"), or an exact release such as "v5.3.0"
+	// (validated by jmsapi.ValidateVersionSetting in Load).
+	Version string `yaml:"version" env:"JUMPSERVER_VERSION" default:"auto"`
 
 	// RequestsPerSecond caps how fast the client calls the bastion.
 	RequestsPerSecond int `yaml:"requests_per_second" env:"JMS_REQUESTS_PER_SECOND" default:"20"`
@@ -306,6 +307,9 @@ func Load() (Config, error) {
 		HTTPToken: strings.TrimSpace(s.HTTPToken),
 		RPCAddr:   strings.TrimSpace(s.RPCAddr),
 		RPCToken:  strings.TrimSpace(s.RPCToken),
+	}
+	if err := jmsapi.ValidateVersionSetting(cfg.API.Version); err != nil {
+		return Config{}, err
 	}
 	// ⚠️ No "auth off": the HTTP surface answers tool calls on the
 	// operator's machines, so it needs a bearer token.

@@ -168,7 +168,7 @@ jumpserver-exec --doctor    # 执行面接线 + 真实 koko 登录验证
 | `JUMPSERVER_USERNAME` | 否 | 无 | 另一种凭据：**用账号密码登录**，堡垒机换成 Bearer token（`POST /api/v1/authentication/auth/`） |
 | `JUMPSERVER_PASSWORD` | 跟 `JUMPSERVER_USERNAME` 配 | 无 | 上面那个登录的密码。⚠️ **优先读文件**（`~/.config/jumpserver-mgmt/password`，0600），环境变量是退路 —— 长跑进程的环境在 Linux 上是 `/proc` 里谁都能读的 |
 | `JUMPSERVER_OTP` | 否 | 无 | base32 的 TOTP 密钥。**只在堡垒机要求二次验证时用得上** |
-| `JUMPSERVER_VERSION` | 否 | `auto` | 堡垒机是 **v4** 还是 **v5**：`v4` / `v5` / `auto`（探测）。⚠️ 它只决定**一件事**：v4 **没有** Chat AI 委派方案 ⇒ 会话只能以 API 凭据的身份跑（= 管理员面） |
+| `JUMPSERVER_VERSION` | 否 | `auto` | 堡垒机版本：`auto`（先免认证读 `settings/public/open/` 的 `INTERFACE.version`，失败回退双探测）、代次 `v4`/`v5`，或**精确 release**（如 `v5.3.0`、`v5.2.1-ce`）。代码按能力清单判定（v4 无委派；5.3 能力在 5.2.1 上为 absent/unknown） |
 | `JMS_REQUESTS_PER_SECOND` | 否 | `20` | 客户端对堡垒机的请求速率上限（令牌桶） |
 | `JMS_BURST` | 否 | `40` | 令牌桶的突发额度 |
 | `JUMPSERVER_TIMEOUT` | 否 | `90s` | 单次 API 调用超时 |
@@ -398,7 +398,7 @@ jumpserver-exec doctor
   [OK  ] bastion         jumpserver.example.com:2222 as ai
   [OK  ] koko_port       jumpserver.example.com:2222 accepted a connection
   [OK  ] rest_client     the bastion API answered
-  [OK  ] version         v5 (detected), delegation scheme: present
+  [OK  ] version         v5.2.1-ce (detected), delegation scheme: present
   [OK  ] identity        connection tokens are minted as the delegated user "ai" (the account the sessions have always run as)
   [OK  ] connection_pool 0 connection(s) open; an idle one is closed after 2m0s. ...
   [OK  ] audit_trail     ~/.local/state/jumpserver-mgmt/audit (one JSONL file per process; read it with the jmsx_audit_query tool): N file(s), the oldest from <date>
@@ -420,7 +420,7 @@ host 或 user 没配时它的严重度分三档 —— 令牌后端不需要它�
 
 `koko_login` 是**真实登录一次**（会建立录像会话），所以最慢也最有说服力。
 
-⚠️ **`version` 与 `identity` 这两行在 v4 上会换一副面孔**：`version` 报 `v4`，
+⚠️ **`version` 与 `identity` 这两行在 v4 上会换一副面孔**：`version` 报 `v4.10.x-ce`（或只知代次时的 `v4`），
 `identity` 变成 WARN，说清「这个部署没有 Chat AI 委派方案 ⇒ 连接令牌用 API 凭据签
 ⇒ 会话带的是那个凭据的权限（管理员面），而不是 `ai` 那个更窄的面」。
 ⚠️ 这**不是**配置问题 —— v4 上没有更窄的凭据可用。

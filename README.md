@@ -5,9 +5,10 @@
 同一个工具目录、两个面：**MCP**（stdio / streamable HTTP）与 **REST**
 （`/api/v1/…`）—— 同一道门禁、同一套确认语义、同一份留痕。
 
-> 📖 **同时支持 JumpServer v4 与 v5。** 协议层是同一套（端点表、认证头、连接令牌体、响应形状
-> 逐条对着上游 v4.10.20-lts 源码核过）。v4 没有 Chat AI 委派方案 ⇒ v4 上的会话只能以 API
-> 凭据的身份跑（= 管理员面），`--doctor` 会说明白。
+> 📖 **同时支持 JumpServer v4 与 v5（含 5.3.0）。** 协议层核心端点同一套（认证头、连接令牌体、响应形状
+> 逐条对着上游源码与真机核过）。`--doctor` / `jmsx_doctor` 会报**精确 release**（如 `v5.2.1-ce` / `v4.10.19-ce`）：
+> v4 没有 Chat AI 委派方案 ⇒ 会话只能以 API 凭据身份跑（= 管理员面）。版本差异详见 kit 的
+> 能力清单与 `skills/jumpserver-ops/references/version-compat.md`。
 
 | 仓库 | 是什么 | 工具数 |
 |---|---|---|

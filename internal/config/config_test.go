@@ -279,3 +279,28 @@ func TestTheDedicatedCredentialWinsOverTheSharedOne(t *testing.T) {
 			cfg.API.Token, cfg.CredentialDedicated)
 	}
 }
+
+// Exact releases are accepted and invalid ones fail at start-up, like the
+// management plane. The test pins both because the two loaders share
+// jmsapi.ValidateVersionSetting and a drift would let one plane start with a
+// version the other refuses.
+func TestVersionSettingAcceptsExactReleases(t *testing.T) {
+	t.Setenv("JUMPSERVER_TOKEN", "t0ken")
+	t.Setenv("JUMPSERVER_URL", "http://bastion.example")
+	for _, tc := range []struct{ in, want string }{
+		{"v5.3.0", "v5.3.0"},
+		{"V5.2.1-CE", "v5.2.1-ce"},
+		{"v4", "v4"},
+		{"auto", "auto"},
+	} {
+		t.Setenv("JUMPSERVER_VERSION", tc.in)
+		cfg := load(t)
+		if cfg.API.Version != tc.want {
+			t.Errorf("API.Version = %q, want %q", cfg.API.Version, tc.want)
+		}
+	}
+	t.Setenv("JUMPSERVER_VERSION", "v3.0.0")
+	if _, err := Load(); err == nil {
+		t.Fatal("Load accepted JUMPSERVER_VERSION=v3.0.0")
+	}
+}
