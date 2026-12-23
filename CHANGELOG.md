@@ -7,16 +7,17 @@
 
 ### 变更
 
-- **doctor 增加 `capabilities` 行**：列出各 release-gated 能力的三态（present/absent/unknown），
-  与 `jms_status.capabilities` 同一份能力清单；informational，不影响退出码。
-- **底座抬到 jumpserver-kit v0.23.0**（含 `Profile.Capabilities()`、`Since` 预解析、`Release.IsZero`）。
-
 ### 新增
 
 ### 修复
 
 ### 已知缺口
 
+## [0.27.0] - 2026-12-24
+### 变更
+- **doctor 增加 `capabilities` 行**：列出各 release-gated 能力的三态（present/absent/unknown），
+  与 `jms_status.capabilities` 同一份能力清单；informational，不影响退出码。
+- **底座抬到 jumpserver-kit v0.23.0**（含 `Profile.Capabilities()`、`Since` 预解析、`Release.IsZero`）。
 ## [0.26.0] - 2026-12-23
 ### 变更
 - **底座抬到 kit v0.21.0**：doctor 的 `version` 行现在显示精确 release（如
