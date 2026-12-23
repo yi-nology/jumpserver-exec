@@ -1,0 +1,52 @@
+# jumpserver-exec
+
+> JumpServer 堡垒机执行面 MCP + HTTP/RPC 服务（MCP server 名 `jms-exec`，19 个 `jmsx_*` 工具，无 REST 凭据 18 个）：经 koko(2222) 在受管机器上跑命令、传文件、查本机执行留痕。支持 JumpServer v4.10.x / v5.0–v5.2.x / v5.3.0+。
+
+## 机器事实
+
+- module: `github.com/yi-nology/jumpserver-exec`
+- version: `v0.27.0`
+- binary: `jumpserver-exec`（子命令：`serve` / `doctor` / `tools` / `version`）
+- MCP server 名: `jms-exec`（多套堡垒机加站点后缀，如 `jms-exec-1060`），工具前缀 `jmsx_*`
+- 工具数: 19（配了 REST 凭据）；**18**（没有 REST 凭据时 `jmsx_inventory` 不注册）
+- Go: 1.27.x
+- 共用底座: `github.com/yi-nology/jumpserver-kit` v0.23.0
+- 管理面姊妹服务: `github.com/yi-nology/jumpserver-mgmt`（102 个工具）
+
+## JumpServer 版本支持
+
+| 版本 | 能力 |
+|---|---|
+| v4.10.x | 19 个工具（无 REST 凭据 18）；连接令牌路径 + koko 终端兜底；**无 Chat AI 委派**（会话以 API 凭据身份跑）；koko 公钥在用户 `public_key` 字段 |
+| v5.0–v5.2.x | 同上；Chat AI 委派可用（配 `JMS_DELEGATION_SECRET` 时连接令牌以被委派用户身份签发） |
+| v5.3.0+ | 同上；`--doctor` 的 `capabilities` 行如实报出 5.3 三态（执行面没有 5.3 专属工具） |
+
+- 两条会话路径（v4/v5 都有）：`token`（连接令牌，实测 0.7–0.9s 开会话，需 REST 凭据）与
+  `tui`（koko 全屏终端兜底，实测 7.25–9.12s，约 40 行窗格）；`JMS_BACKEND=auto` 先令牌，只有令牌机制不可用才回退终端。
+- `JUMPSERVER_VERSION` 语义与管理面一致（`auto` | `v4` | `v5` | 精确 release）；
+  `jumpserver-exec doctor` 退出码 0/1/2；`version` 行报精确 release（如 `v5.2.1-ce`）。
+
+## 凭据
+
+- **koko 登录（必需）**: `JMS_BASTION_HOST`、`JMS_KOKO_USER`、`JMS_KOKO_KEY`（**只接受 ssh-rsa**）、`JMS_KOKO_PORT`（默认 2222）。
+- **REST 凭据（可选）**: `JUMPSERVER_URL` + 下面其一；没有它仍可只走 koko 终端（18 个工具）。
+  - PrivateToken: `JUMPSERVER_EXEC_TOKEN`（执行面专用，推荐，优先于 `JUMPSERVER_TOKEN`）或 `JUMPSERVER_TOKEN`，头 `Authorization: Token <key>`。
+    v4 与 v5 都**认**，但两版都**没有创建/读取 PrivateToken 的 API** ⇒ 在堡垒机主机用 Django shell
+    `u = User.objects.get(username='ai'); u.create_private_token(); u.private_token.key`。
+    v5 UI 的「API Key / API 授权」是 AccessKey（AK/SK 签名），不是 PrivateToken。
+  - 账号密码登录换 Bearer（拿不到 PrivateToken 时）: `JUMPSERVER_USERNAME` + `JUMPSERVER_PASSWORD`（+ `JUMPSERVER_OTP`），
+    `POST /api/v1/authentication/auth/`，两版都有；Bearer 会过期，401 只对读重发。
+  - 优先级：`JUMPSERVER_EXEC_TOKEN` → `JUMPSERVER_TOKEN` → 登录凭据。
+- 最小权限：给执行面单独建账户、签 PrivateToken 填进 `JUMPSERVER_EXEC_TOKEN`；`--doctor` 的 `credential` 行会报告是否共享管理面凭据。
+- 委派（仅 v5）: `JMS_DELEGATION_SECRET`、`JMS_DELEGATION_USER_ID`（执行面默认 `JMS_KOKO_USER`）、`JMS_DELEGATION_ORG_ID`（默认 `DEFAULT`）。
+
+## 文档
+
+- [docs/USAGE.md](https://github.com/yi-nology/jumpserver-exec/blob/main/docs/USAGE.md): 按 JumpServer 版本的服务使用指南（能力、凭据、会话路径、自检）
+- [docs/CONFIGURATION.md](https://github.com/yi-nology/jumpserver-exec/blob/main/docs/CONFIGURATION.md): 环境变量完整表、接线、自检、故障对照表
+- [docs/DEVELOPMENT.md](https://github.com/yi-nology/jumpserver-exec/blob/main/docs/DEVELOPMENT.md): 构建与发布
+- [skills/jms-exec-ops/SKILL.md](https://github.com/yi-nology/jumpserver-exec/blob/main/skills/jms-exec-ops/SKILL.md): 给 AI agent 的执行面操作手册
+- [skills/jms-exec-ops/references/koko-tui.md](https://github.com/yi-nology/jumpserver-exec/blob/main/skills/jms-exec-ops/references/koko-tui.md): koko TUI 协议
+- [jumpserver-mgmt 的 version-compat.md](https://github.com/yi-nology/jumpserver-mgmt/blob/main/skills/jumpserver-ops/references/version-compat.md): v4 / v5 / 5.3 差异全表
+- [docs/OCTOP.md](https://github.com/yi-nology/jumpserver-exec/blob/main/docs/OCTOP.md) · [integrations/README.md](https://github.com/yi-nology/jumpserver-exec/blob/main/integrations/README.md)
+- [SECURITY.md](https://github.com/yi-nology/jumpserver-exec/blob/main/SECURITY.md) · [CHANGELOG.md](https://github.com/yi-nology/jumpserver-exec/blob/main/CHANGELOG.md)

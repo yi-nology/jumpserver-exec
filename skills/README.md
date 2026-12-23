@@ -20,6 +20,8 @@ skills/
 |---|---|---|
 | `jms-exec-ops` | 在机器上跑命令、批量扫、传文件、传大输出、跑长任务、健康巡检与连通性排障配方 | 远端是 |
 
+> 按 JumpServer 版本的能力与凭据说明见 [`docs/USAGE.md`](../docs/USAGE.md)。
+
 ⚠️ **管理面的 skill 在另一个仓**：入口 skill `jumpserver-ops`、资产上线 `jms-onboarding`、
 权限核查 `jms-access-review` 在
 [`yi-nology/jumpserver-mgmt`](https://github.com/yi-nology/jumpserver-mgmt) 仓里 ——

@@ -56,7 +56,7 @@
 | 一个 JumpServer 用户 | 建议单独建 `ai` 账号，别复用真人账号 | koko 登录失败 |
 | 该用户的 **RSA** SSH 公钥 | 见下方 2.2 | koko 拒绝登录 |
 | 给 `ai` 的资产授权 | `accounts` 必须是 `@ALL` 或显式账号 | 登录报「没有可用的授权账号或终端协议」 |
-| PrivateToken | 堡垒机 UI → 个人设置 → API 密钥 → 新建 | 资产清单工具（`jmsx_inventory`）停用；连接令牌那条路也停用 |
+| REST 凭据（可选） | **PrivateToken**：两版都认（`Authorization: Token`），但两版都**没有创建/读取它的 API**（堡垒机主机 Django shell `u.create_private_token()` / `u.private_token.key`）；或**账号密码登录换 Bearer**（`JUMPSERVER_USERNAME`+`JUMPSERVER_PASSWORD`，两版都有，会过期自动续）。⚠️ v5 的「API Key / API 授权」是 AK/SK 签名，不是 PrivateToken。详见 [`USAGE.md`](USAGE.md) | 资产清单工具（`jmsx_inventory`）停用（工具数 18）；连接令牌那条路停用，只走 koko 终端 |
 
 ### 2.2 注册 SSH 公钥（最容易踩的一步）
 
@@ -178,6 +178,8 @@ jumpserver-exec --doctor    # 执行面接线 + 真实 koko 登录验证
 | `JMS_AUDIT_RETENTION_DAYS` | 否 | `7` | 留痕文件保留多少天。**0 或负数 = 不按时间清**（⚠️ 但**空文件**那条规则照样删：安静超过一小时的空文件与保留期无关）。⚠️ 保留期是**文件级**的：超过保留期**且进程已结束**的文件会被清理；正在运行的进程的文件不删 ⇒ 文件里的行可能比这个窗口更老 |
 
 ⚠️ **两种凭据都配了怎么办**：`JUMPSERVER_TOKEN` 赢 —— 它不过期，登录换来的 Bearer token 会过期。⚠️ **三种都看**（token / exec_token / 登录）：`JUMPSERVER_EXEC_TOKEN` 优先于 `JUMPSERVER_TOKEN`，登录凭据仍然只在**没有任何 token** 时才用。
+
+PrivateToken 怎么拿（两版都没有签发 API）、按 JumpServer 版本怎么选凭据，见 [`USAGE.md`](USAGE.md) §2.1。
 
 #### 3.2.1 执行面的最小权限（gap 声明，诚实版）
 

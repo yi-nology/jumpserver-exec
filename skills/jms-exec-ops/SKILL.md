@@ -27,6 +27,9 @@ metadata:
 > `jms-exec_jmsx_exec`）。下文用裸名指代，实际调用按你看到的名字来。连接器怎么配
 > 见本仓 `docs/OCTOP.md`。
 
+按 JumpServer 版本看能力与凭据（含 PrivateToken 怎么拿、v4 无委派）：
+[`docs/USAGE.md`](https://github.com/yi-nology/jumpserver-exec/blob/main/docs/USAGE.md)。
+
 ---
 
 ## 1. 选工具

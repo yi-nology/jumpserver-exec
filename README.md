@@ -6,13 +6,14 @@
 （`/api/v1/…`）—— 同一道门禁、同一套确认语义、同一份留痕。
 
 > 📖 **同时支持 JumpServer v4 与 v5（含 5.3.0）。** 协议层核心端点同一套（认证头、连接令牌体、响应形状
-> 逐条对着上游源码与真机核过）。`--doctor` / `jmsx_doctor` 会报**精确 release**（如 `v5.2.1-ce` / `v4.10.19-ce`）：
-> v4 没有 Chat AI 委派方案 ⇒ 会话只能以 API 凭据身份跑（= 管理员面）。版本差异详见 kit 的
-> 能力清单与 `skills/jumpserver-ops/references/version-compat.md`。
+> 逐条对着上游源码与真机核过）。`--doctor` 会报**精确 release**（如 `v5.2.1-ce` / `v4.10.19-ce`）：
+> v4 没有 Chat AI 委派方案 ⇒ 会话只能以 API 凭据身份跑（= 管理员面）。按版本的使用指南见
+> [`docs/USAGE.md`](docs/USAGE.md)；版本差异全表见 kit 能力清单与
+> [jumpserver-mgmt 的 version-compat.md](https://github.com/yi-nology/jumpserver-mgmt/blob/main/skills/jumpserver-ops/references/version-compat.md)。
 
 | 仓库 | 是什么 | 工具数 |
 |---|---|---|
-| [`yi-nology/jumpserver-mgmt`](https://github.com/yi-nology/jumpserver-mgmt) | **管理面**：资产 / 账号 / 授权 / 连通性 / 命令过滤 / 标签 / 审计 / 登录策略 | 97 |
+| [`yi-nology/jumpserver-mgmt`](https://github.com/yi-nology/jumpserver-mgmt) | **管理面**：资产 / 账号 / 授权 / 连通性 / 命令过滤 / 标签 / 审计 / Agent-MCP 审计 / 凭据概览 / 登录策略 | 102 |
 | **`yi-nology/jumpserver-exec`**（本仓） | **执行面**：经堡垒机 koko(2222) 在受管机器上跑命令、传文件 | 19 |
 | [`yi-nology/jumpserver-kit`](https://github.com/yi-nology/jumpserver-kit) | 共用底座：协议层 / 门禁 / 输出契约 / 留痕 / 脱敏（**是库，不是服务**） | — |
 
@@ -24,7 +25,7 @@
 
 | | 需要什么 |
 |---|---|
-| 执行面 | 一个 JumpServer 部署（v4 或 v5）+ 一个 **PrivateToken** + 一个堡垒机账号（koko 用来登录的那个）+ 它的 **ssh-rsa 私钥** |
+| 执行面 | 一个 JumpServer 部署（v4 或 v5）+ 一个堡垒机账号（koko 用来登录的那个）+ 它的 **ssh-rsa 私钥**；REST 凭据可选（PrivateToken 或账号密码登录换 Bearer） |
 
 ⚠️ **koko 只接受 `ssh-rsa`**：ed25519 会被静默拒绝，而拒绝的样子长得像权限问题。
 
@@ -34,7 +35,10 @@ ssh-keygen -t rsa -b 4096 -f ~/.ssh/id_rsa
 
 生成后把 `~/.ssh/id_rsa.pub` 的内容注册到堡垒机里那个用户的「SSH 公钥」上。
 
-PrivateToken 在堡垒机上拿：v5 是 `设置 → API 授权`，v4 是 `用户 → API 密钥`。
+REST 凭据是可选的：配了它才有**连接令牌快路径**与 `jmsx_inventory`（19 个工具）；
+没配就只走 koko 终端（18 个工具）。PrivateToken 两版都认，但两版都**没有创建 / 读取它的 API**
+（在堡垒机主机上用 Django shell `u.create_private_token()`）；拿不到就用
+`JUMPSERVER_USERNAME`+`JUMPSERVER_PASSWORD` 登录换 Bearer。按版本怎么选见 [`docs/USAGE.md`](docs/USAGE.md)。
 
 ---
 
@@ -262,7 +266,9 @@ main 包** ⇒ 子命令的实现只能在 `cmd/` 下。
 | 文档 | 内容 |
 |---|---|
 | [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) | 环境变量、接线、自检、工具速查、故障对照表 |
+| [`docs/USAGE.md`](docs/USAGE.md) | **按 JumpServer 版本的使用指南**：各版本能力矩阵、PrivateToken 能不能拿、登录凭据、两条会话路径、自检 |
 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | 构建、发布、迭代流程、常见坑 |
+| [`llms.txt`](llms.txt) | 给 LLM 的仓库速览（版本、凭据、文档索引） |
 | [`docs/OCTOP.md`](docs/OCTOP.md) | 接入 Octop：自定义 MCP 连接器（stdio / streamable_http）、skill 插件、私有市场 |
 | [`integrations/README.md`](integrations/README.md) | 接入其它 AI 客户端：ZCode / MiniMax / CodeBuddy / Qoder / WorkBuddy / 豆包工作 / 小米 MiMo Desktop + 通用模板 |
 | [`skills/jms-exec-ops/`](skills/jms-exec-ops/) | 给 AI agent 的操作手册 |
