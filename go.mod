@@ -13,10 +13,10 @@ go 1.27.0
 
 require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
-	github.com/oekit/concurrency v0.52.0
-	github.com/oekit/logx v0.16.0
-	github.com/oekit/network v0.17.0
-	github.com/oekit/pkg v0.85.0
+	github.com/oekit/concurrency v0.55.0
+	github.com/oekit/logx v0.19.0
+	github.com/oekit/network v0.19.1
+	github.com/oekit/pkg v0.89.0
 	github.com/yi-nology/jumpserver-kit v0.23.0
 	golang.org/x/crypto v0.62.0
 )
@@ -52,8 +52,8 @@ require (
 	github.com/oagentkit/guardx v0.34.0 // indirect
 	github.com/oagentkit/tools v0.21.0 // indirect
 	github.com/oekit/bootstrap v0.9.2 // indirect
-	github.com/oekit/core v0.23.1 // indirect
-	github.com/oekit/kitex v0.12.1 // indirect
+	github.com/oekit/core v0.25.0 // indirect
+	github.com/oekit/kitex v0.13.0 // indirect
 	github.com/petermattis/goid v0.0.0-20261217195242-a75ce129392c // indirect
 	github.com/pquerna/otp v1.5.0 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
