@@ -7,6 +7,8 @@
 
 ### 变更
 
+- 底座抬到 jumpserver-kit v0.23.2（恢复 genproto facade 间接依赖，修工作区模式构建）。
+
 ### 新增
 
 ### 修复
