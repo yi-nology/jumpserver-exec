@@ -7,16 +7,17 @@
 
 ### 变更
 
-- 文档：`docs/USAGE.md` 新增「SSH 公钥接入（koko 登录）与其他认证方式边界」（生成 ssh-rsa、登记 SSHKey 表、接线、验证）；
-  修正「v4 公钥登记在 `User.public_key`」的过时说法（两版 `check_public_key` 都读 SSHKey 表）。
-- 依赖地板追平（oekit BOM v0.16.14）；底座抬到 jumpserver-kit v0.23.1。
-
 ### 新增
 
 ### 修复
 
 ### 已知缺口
 
+## [0.27.1] - 2026-12-24
+### 变更
+- 文档：`docs/USAGE.md` 新增「SSH 公钥接入（koko 登录）与其他认证方式边界」（生成 ssh-rsa、登记 SSHKey 表、接线、验证）；
+  修正「v4 公钥登记在 `User.public_key`」的过时说法（两版 `check_public_key` 都读 SSHKey 表）。
+- 依赖地板追平（oekit BOM v0.16.14）；底座抬到 jumpserver-kit v0.23.1。
 ## [0.27.0] - 2026-12-24
 ### 变更
 - **doctor 增加 `capabilities` 行**：列出各 release-gated 能力的三态（present/absent/unknown），
