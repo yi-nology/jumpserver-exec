@@ -7,14 +7,15 @@
 
 ### 变更
 
-- 底座抬到 jumpserver-kit v0.23.2（恢复 genproto facade 间接依赖，修工作区模式构建）。
-
 ### 新增
 
 ### 修复
 
 ### 已知缺口
 
+## [0.27.2] - 2026-12-24
+### 变更
+- 底座抬到 jumpserver-kit v0.23.2（恢复 genproto facade 间接依赖，修工作区模式构建）。
 ## [0.27.1] - 2026-12-24
 ### 变更
 - 文档：`docs/USAGE.md` 新增「SSH 公钥接入（koko 登录）与其他认证方式边界」（生成 ssh-rsa、登记 SSHKey 表、接线、验证）；
