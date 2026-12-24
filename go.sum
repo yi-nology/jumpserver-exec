@@ -125,8 +125,8 @@ github.com/oekit/concurrency v0.55.0 h1:yXWzgnWhkTl4CyQomqw4xVPNjgU2p3Z5kj9/I9r5
 github.com/oekit/concurrency v0.55.0/go.mod h1:WibQEAIWLaBo35BEJJTR/YKLjRzpnAY8247YtWjko2I=
 github.com/oekit/core v0.25.0 h1:A1pDiZgYDZKmexZYRShuvOzKKM2sR6QCGnvAwKephUo=
 github.com/oekit/core v0.25.0/go.mod h1:2xWDfWOmIwF0bHklaDGDt3LZfJw+4Ks6SJQHeXlHHng=
-github.com/oekit/kitex v0.14.0 h1:42EcAU0aW/kIyjY5qByEDbgKOxgzU3dIBadSqprtjWU=
-github.com/oekit/kitex v0.14.0/go.mod h1:u0V81kq8RoZNXoiNqKG/k9g+7AjGXG1EUnO9M4CyCfU=
+github.com/oekit/kitex v0.14.1 h1:rJWRP8sfCtBvGLaNNCloEe9gxlOUWJ3pY7iGlyyAmow=
+github.com/oekit/kitex v0.14.1/go.mod h1:/D6aVi233E1rHXyB/UFskLd6TlR1U/MDfL49hGZxJfc=
 github.com/oekit/logx v0.19.0 h1:tSp25r163iSnV3hDHZAmisLo15rHDWrQpeYBeoLN9KU=
 github.com/oekit/logx v0.19.0/go.mod h1:aIxiaegg9jzyvXhGXNcjq7ljAdVC2ERUCHqGN+thui0=
 github.com/oekit/network v0.19.1 h1:1WFMaYxeZsWAhn96mnSoLYZ7LKhztcvSdY9PN0zkxp0=

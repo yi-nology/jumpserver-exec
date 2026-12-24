@@ -53,7 +53,7 @@ require (
 	github.com/oagentkit/tools v0.21.0 // indirect
 	github.com/oekit/bootstrap v0.9.2 // indirect
 	github.com/oekit/core v0.25.0 // indirect
-	github.com/oekit/kitex v0.14.0 // indirect
+	github.com/oekit/kitex v0.14.1 // indirect
 	github.com/petermattis/goid v0.0.0-20261217195242-a75ce129392c // indirect
 	github.com/pquerna/otp v1.5.0 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
