@@ -34,8 +34,8 @@ v4 上值得知道的几点（真机实测）：
 - v4 没有委派 ⇒ **不能**把会话收窄到被委派用户，连接令牌以 API 凭据所有者身份签发。
 - `perm_account_invalid` 在 v4 上**同时**表示「账号字段不对」与「账号存在但没人被授权用这个资产」
   （后者更常见）。
-- koko 公钥：**v4 登记在用户 `public_key` 字段**；v5 是独立的 `SSHKey` 表
-  （用管理面的 `jms_user_sshkey_add` 或 UI「个人设置 → SSH 公钥」）。
+- koko 公钥：两版都登记在 **SSHKey 表**（v4.10.19 / v5.2.1 的 `check_public_key` 都读 `ssh_keys`；
+  用管理面的 `jms_user_sshkey_add` 或 UI「个人设置 → SSH 公钥」），**不是** `User.public_key` 字段。
 - koko 只接受 **`ssh-rsa`** 私钥（两版都一样；ed25519 会被静默拒绝，看起来像权限问题）。
 
 ---
@@ -110,6 +110,44 @@ PrivateToken ⇒ 执行面的权限面与管理面完全相同（`JMS_READ_ONLY`
   委派收窄的是**会话授权**，不是 REST 调用（清单 / 令牌端点仍以 token 所有者身份跑）。
 - v4 没有委派 ⇒ `--doctor` 的 `identity` 一行会 WARN，会话以 API 凭据身份跑（预期状态）。
 
+### 2.4 SSH 公钥接入（koko 登录）与其他认证方式边界
+
+执行面登录 koko(2222) 用的就是 **SSH 公钥**：私钥给 `JMS_KOKO_KEY`、用户名给 `JMS_KOKO_USER`。
+它不是 REST 凭据 —— JumpServer 的 DRF 认证类（v4.10.20-lts / v5.2.1 的
+`apps/jumpserver/settings/libs.py`）里只有 Service/Signature（AK/SK）/PrivateToken/AccessToken/
+OAuth2/Session（v5 另有 ChatAI 委派），**没有 SSH 公钥认证**。
+
+| JumpServer 的认证方式 | 本服务是否支持 | 说明 |
+|---|---|---|
+| **SSH 公钥**（koko 2222 登录） | ✅ 执行面 | `JMS_KOKO_USER` + `JMS_KOKO_KEY`（**只接 ssh-rsa**）；见下面 4 步 |
+| **PrivateToken**（`Authorization: Token <key>`） | ✅ REST 凭据 | `JUMPSERVER_EXEC_TOKEN` / `JUMPSERVER_TOKEN`；两版都没有签发 API（见 §2.1） |
+| **账号密码登录 → Bearer** | ✅ REST 凭据 | `JUMPSERVER_USERNAME` + `JUMPSERVER_PASSWORD`（+ `JUMPSERVER_OTP`） |
+| **AccessKey / API Key**（AK/SK，HTTP Signature） | ❌ 不支持 | 别把它填进 `JUMPSERVER_EXEC_TOKEN`；它不是 PrivateToken |
+| **OAuth2 / AccessToken / Session** | ❌ 不支持 | — |
+
+**SSH 公钥接入步骤**：
+
+1. **生成 RSA 密钥**（koko 只接受 `ssh-rsa`；ed25519 会被静默拒绝，看起来像权限问题）：
+
+   ```bash
+   ssh-keygen -t rsa -b 4096 -f ~/.ssh/id_rsa
+   cat ~/.ssh/id_rsa.pub
+   ```
+
+2. **把公钥登记到堡垒机用户**（koko 登录用的那个，比如 `ai`）：
+   - 走管理面工具：`jms_user_sshkey_add {"user":"ai","public_key":"ssh-rsa AAAA... comment","confirm":true}`
+     —— 写 `POST /api/v1/authentication/ssh-key/`（**SSHKey 表**），v4 / v5 同一路径。
+     ⚠️ 该 API **只能给调用凭据属主**登记（两版都没有跨用户端点）；别人的公钥走堡垒机 UI 或 v5 委派。
+   - 走堡垒机 UI：个人设置 → SSH 公钥 → 粘贴（v4 / v5 都有）。
+   - ⚠️ **不要** PATCH `User.public_key`：返回 200、`can_public_key_auth=true`，但 koko 不认。
+   - 两版的 `check_public_key` 都读 SSHKey 表（v4.10.19 / v5.2.1 都是 `self.ssh_keys.filter(is_active=True)`）。
+
+3. **执行面接线**：`JMS_BASTION_HOST`、`JMS_KOKO_USER=ai`、`JMS_KOKO_KEY=~/.ssh/id_rsa`（私钥权限 600）。
+
+4. **验证**：`jumpserver-exec --doctor` 的 `key_type` 行应为 `ssh-rsa, which is the only type koko accepts`、
+   `koko_login` 行 OK；或 `jmsx_reachable {"asset":"<资产名>"}` → `reachable: true`。
+   注意：SSH 公钥只让你登进 koko；要走**连接令牌**快路径与 `jmsx_inventory`，仍需要 REST 凭据。
+
 ---
 
 ## 3. 两条会话路径（v4 / v5 都一样）
@@ -161,7 +199,7 @@ jumpserver-exec doctor     # 等价于 --doctor；退出码 0 正常 / 1 有问�
 | 症状 | 多半是什么 |
 |---|---|
 | `jmsx_inventory` 不见了、工具数 18 | 没配 REST 凭据（`JUMPSERVER_URL` + token/login）；其余 18 个照常能用 |
-| 启动/koko 登录报 `Permission denied (password,publickey)` | 私钥不是 `ssh-rsa`，或公钥没登记到 koko 用户（v4 在用户 `public_key`，v5 在 SSHKey 表） |
+| 启动/koko 登录报 `Permission denied (password,publickey)` | 私钥不是 `ssh-rsa`，或公钥没登记到 koko 用户的 SSHKey 表（两版一致；`User.public_key` 字段 koko 不认） |
 | `rest_client` WARN | 没配 REST 凭据 —— 执行仍可用（只走 koko 终端），只是慢且没有 `jmsx_inventory` |
 | `identity` WARN | 没配 `JMS_DELEGATION_SECRET`：v5 上会话会以 API 凭据身份跑；v4 上这是预期（没有委派） |
 | `credential` WARN | 执行面在用管理面的 `JUMPSERVER_TOKEN` —— 按 §2.2 换成 `JUMPSERVER_EXEC_TOKEN` |

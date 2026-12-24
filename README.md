@@ -38,7 +38,11 @@ ssh-keygen -t rsa -b 4096 -f ~/.ssh/id_rsa
 REST 凭据是可选的：配了它才有**连接令牌快路径**与 `jmsx_inventory`（19 个工具）；
 没配就只走 koko 终端（18 个工具）。PrivateToken 两版都认，但两版都**没有创建 / 读取它的 API**
 （在堡垒机主机上用 Django shell `u.create_private_token()`）；拿不到就用
-`JUMPSERVER_USERNAME`+`JUMPSERVER_PASSWORD` 登录换 Bearer。按版本怎么选见 [`docs/USAGE.md`](docs/USAGE.md)。
+`JUMPSERVER_USERNAME`+`JUMPSERVER_PASSWORD` 登录换 Bearer。
+
+koko 登录走 **SSH 公钥**（`JMS_KOKO_USER` + `JMS_KOKO_KEY`，**只接 ssh-rsa**）；公钥登记在 JumpServer 用户的
+SSHKey 表（`jms_user_sshkey_add` 或 UI → SSH 公钥，v4 / v5 同一张表）。SSH 公钥只登 koko，不能当 REST 凭据；
+AK/SK（API Key）与 OAuth2 本服务不支持。按版本怎么选、完整步骤见 [`docs/USAGE.md`](docs/USAGE.md) §2.4。
 
 ---
 

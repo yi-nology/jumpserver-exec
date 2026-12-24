@@ -37,6 +37,8 @@
   - 账号密码登录换 Bearer（拿不到 PrivateToken 时）: `JUMPSERVER_USERNAME` + `JUMPSERVER_PASSWORD`（+ `JUMPSERVER_OTP`），
     `POST /api/v1/authentication/auth/`，两版都有；Bearer 会过期，401 只对读重发。
   - 优先级：`JUMPSERVER_EXEC_TOKEN` → `JUMPSERVER_TOKEN` → 登录凭据。
+- **SSH 公钥（koko 登录，必需）**：`JMS_KOKO_USER` + `JMS_KOKO_KEY`（只接 ssh-rsa）；公钥登记到 JumpServer 用户的 SSHKey 表（管理面 `jms_user_sshkey_add` 或 UI「个人设置 → SSH 公钥」；v4/v5 同一张表，`User.public_key` 字段 koko 不认）。SSH 公钥只登 koko，不能当 REST 凭据。
+- 本服务不消费的 JumpServer 认证方式：AccessKey / API Key（AK/SK 签名）、OAuth2 / AccessToken、Session。
 - 最小权限：给执行面单独建账户、签 PrivateToken 填进 `JUMPSERVER_EXEC_TOKEN`；`--doctor` 的 `credential` 行会报告是否共享管理面凭据。
 - 委派（仅 v5）: `JMS_DELEGATION_SECRET`、`JMS_DELEGATION_USER_ID`（执行面默认 `JMS_KOKO_USER`）、`JMS_DELEGATION_ORG_ID`（默认 `DEFAULT`）。
 
