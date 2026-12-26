@@ -6,6 +6,15 @@
 ## [Unreleased]
 
 ### 变更
+
+### 新增
+
+### 修复
+
+### 已知缺口
+
+## [0.27.3] - 2026-12-26
+### 变更
 - 发布脚本维护稳定指针：`script/publish-mcp.py` 发布成功后把 `~/.local/jumpserver-exec-runtime/current` 原子换靶到新目录。
   连接文件（MCP 配置、插件缓存）指向 `current/jumpserver-exec` 即可，发版后不用逐份改，重启会话就是新版；
   指向时间戳目录 = 钉死那一版。清理旧目录改为保护**任何已知连接文件仍指向的目录**与 `current` 的靶子
@@ -30,15 +39,12 @@
   argv 数组形 command、转义斜杠）」「`current` 与非时间戳形状的目录不参与计数、不被删」「任一连接文件读不了就整轮不清理」
   「换靶中途失败旧靶仍在」「新二进制起不来不教人接线」「同名目录已存在就等新名字」等。
 
-### 修复
-
 ### 已知缺口
 - 清理与 `--status` 只认**已知位置**的连接文件（`~/.minimax/mcp.json`、ZCode 配置与插件缓存、Qoder、CodeBuddy、MiMo）；
   别的位置要自己用 `JMS_RUNTIME_READERS` 追加，否则保护不到。
 - `integrations build / install --binary` 仍原样写入所传路径：传了时间戳目录照样会被钉进插件。本轮靠文档与 `--status` 兜，
   「自动改写成 `current`」要动底座 `pkg/integrations`（需先发 kit tag），记为后续。
 - 平台不允许建软链（如无特权的 Windows）时 `publish-mcp.py` 不换靶、不算失败，只打印原因 ⇒ 连接文件只能指向时间戳路径。
-
 ## [0.27.2] - 2026-12-24
 ### 变更
 - 底座抬到 jumpserver-kit v0.23.2（恢复 genproto facade 间接依赖，修工作区模式构建）。
