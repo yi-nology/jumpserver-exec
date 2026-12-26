@@ -51,7 +51,7 @@ AK/SK（API Key）与 OAuth2 本服务不支持。按版本怎么选、完整步
 ### 2.1 安装
 
 ```bash
-# 方式一：go install（需要 Go 1.26+）
+# 方式一：go install（需要 Go 1.27+）
 go install github.com/yi-nology/jumpserver-exec@latest
 
 # 方式二：release 二进制（见 Releases 页）
@@ -68,7 +68,7 @@ chmod +x jumpserver-exec-linux-amd64
       "command": "jumpserver-exec",
       "env": {
         "JUMPSERVER_URL": "https://jumpserver.example.com",
-        "JUMPSERVER_TOKEN": "<你的 PrivateToken>",
+        "JUMPSERVER_EXEC_TOKEN": "<执行面专用的 PrivateToken>",
         "JMS_BASTION_HOST": "jumpserver.example.com",
         "JMS_KOKO_USER": "ai",
         "JMS_KOKO_KEY": "~/.ssh/id_rsa"
@@ -83,7 +83,7 @@ chmod +x jumpserver-exec-linux-amd64
 ⚠️ `JUMPSERVER_URL` 填部署的根地址，**不要带 `/api/v1`**（客户端自己拼），也不带结尾斜杠。
 ⚠️ `JMS_BASTION_HOST` 填堡垒机主机名（koko 的 2222 端口）。
 ⚠️ 私钥的 passphrase 别放进 env —— 走 `ssh-agent`，或给一个只有你能读的密钥文件。
-⚠️ **最小权限**：上面这枚 token 若与管理面（jumpserver-mgmt）共用，执行面就持有管理面的权限面。给执行面单独建一个窄权限账户，把它的 PrivateToken 填进 `JUMPSERVER_EXEC_TOKEN`（设了就赢过 `JUMPSERVER_TOKEN`）——见 `docs/CONFIGURATION.md` §3.2.1。`--doctor` 的 `credential` 行会报告你现在处在哪种情况。
+⚠️ **最小权限**：`JUMPSERVER_EXEC_TOKEN` 是执行面**专用**的凭据槽 —— 给执行面单独建一个窄权限账户，签它自己的 PrivateToken 填在这里。不设它时会回落到与管理面同名的 `JUMPSERVER_TOKEN`，两边就共用同一枚（通常是管理员的）token ⇒ 执行面等于持有管理面的权限面。见 `docs/CONFIGURATION.md` §3.2.1；`--doctor` 的 `credential` 行会报告你现在处在哪种情况。
 
 ### 2.3 接线（HTTP / RPC 面，可选）
 
@@ -158,7 +158,7 @@ jumpserver-exec --doctor   # 接线 + 真实 koko 登录验证
 <!-- /tools:exec -->
 
 ⚠️ **工具数看凭据**：`jmsx_inventory`（列资产）要 REST 凭据才注册 ——
-配了 `JUMPSERVER_TOKEN` 是 19 个，没配是 18 个（其余 18 个照常能用）。
+配了 REST 凭据（`JUMPSERVER_EXEC_TOKEN` / `JUMPSERVER_TOKEN` / 账号密码登录）是 19 个，没配是 18 个（其余 18 个照常能用）。
 `jumpserver-exec tools` 列的是**当前**真正注册了的工具。
 
 ---

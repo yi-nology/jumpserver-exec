@@ -14,7 +14,7 @@
 ## B. 插件（带技能 + MCP 注册）
 
 ```bash
-./bin/jumpserver-exec integrations build --binary ./bin/jumpserver-exec
+./bin/jumpserver-exec integrations build --binary ~/.local/jumpserver-exec-runtime/current/jumpserver-exec
 zcode plugins validate integrations/dist/zcode/marketplace
 zcode plugins marketplace add integrations/dist/zcode/marketplace
 zcode plugins install jms-exec-ops@jms-exec-local
@@ -22,7 +22,10 @@ zcode plugins list          # 确认名字后 enable
 ```
 
 插件用 `userConfig` 询问堡垒机 URL 与 Exec Token（sensitive），`.mcp.json` 里
-`command` 在 build 时钉成绝对路径；换机器要重新 build。
+`command` 在 build 时钉成绝对路径 —— 所以 `--binary` 传**稳定指针**
+`~/.local/jumpserver-exec-runtime/current/jumpserver-exec`（`script/publish-mcp.py` 维护，发版后不用重装）。
+别传时间戳目录：它会被清理，插件缓存就指着空气了（`spawn … ENOENT`、工具凭空消失）。
+换机器要重新 build。
 
 ## 远程 HTTP
 

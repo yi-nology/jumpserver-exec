@@ -30,7 +30,7 @@ MiMo Desktop 的插件 = **清单（`mimo-plugin.json`）+ 技能目录 + MCP �
 
 ```bash
 ./script/build.sh
-./bin/jumpserver-exec integrations build --binary ./bin/jumpserver-exec     # 可选：产插件包
+./bin/jumpserver-exec integrations build --binary ~/.local/jumpserver-exec-runtime/current/jumpserver-exec   # 可选：产插件包
 ./bin/jumpserver-exec integrations install --client mimo \
   --url http://10.10.30.41 \
   --write
@@ -51,7 +51,7 @@ MiMo Desktop 的插件 = **清单（`mimo-plugin.json`）+ 技能目录 + MCP �
 ## 2. 插件包（`integrations build` 产物）
 
 ```bash
-./bin/jumpserver-exec integrations build --binary ./bin/jumpserver-exec
+./bin/jumpserver-exec integrations build --binary ~/.local/jumpserver-exec-runtime/current/jumpserver-exec
 ```
 
 | 产物 | 用途 |

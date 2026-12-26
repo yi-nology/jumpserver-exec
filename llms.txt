@@ -17,7 +17,7 @@
 
 | 版本 | 能力 |
 |---|---|
-| v4.10.x | 19 个工具（无 REST 凭据 18）；连接令牌路径 + koko 终端兜底；**无 Chat AI 委派**（会话以 API 凭据身份跑）；koko 公钥在用户 `public_key` 字段 |
+| v4.10.x | 19 个工具（无 REST 凭据 18）；连接令牌路径 + koko 终端兜底；**无 Chat AI 委派**（会话以 API 凭据身份跑）；koko 公钥登记在用户的 SSHKey 表（`User.public_key` 字段 koko 不认，v4 / v5 一样） |
 | v5.0–v5.2.x | 同上；Chat AI 委派可用（配 `JMS_DELEGATION_SECRET` 时连接令牌以被委派用户身份签发） |
 | v5.3.0+ | 同上；`--doctor` 的 `capabilities` 行如实报出 5.3 三态（执行面没有 5.3 专属工具） |
 
@@ -41,6 +41,12 @@
 - 本服务不消费的 JumpServer 认证方式：AccessKey / API Key（AK/SK 签名）、OAuth2 / AccessToken、Session。
 - 最小权限：给执行面单独建账户、签 PrivateToken 填进 `JUMPSERVER_EXEC_TOKEN`；`--doctor` 的 `credential` 行会报告是否共享管理面凭据。
 - 委派（仅 v5）: `JMS_DELEGATION_SECRET`、`JMS_DELEGATION_USER_ID`（执行面默认 `JMS_KOKO_USER`）、`JMS_DELEGATION_ORG_ID`（默认 `DEFAULT`）。
+
+## 本机运行时（从源码构建时）
+
+- `script/publish-mcp.py`: 发布到 `~/.local/jumpserver-exec-runtime/<时间戳>/`，成功后把稳定指针 `current` 换靶到新目录。
+- 连接文件（MCP 配置 / 插件缓存）指向 `~/.local/jumpserver-exec-runtime/current/jumpserver-exec`: 发版后不用改，重启会话即新版；指向时间戳目录 = 钉死那一版。
+- `python3 script/publish-mcp.py --status`: 每份连接文件钉的版本与存活（有 MISSING ⇒ 退出码 1）；`--point <时间戳>`: 回滚 / 首次采用。
 
 ## 文档
 
