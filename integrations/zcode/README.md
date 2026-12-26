@@ -23,7 +23,7 @@ zcode plugins list          # 确认名字后 enable
 
 插件用 `userConfig` 询问堡垒机 URL 与 Exec Token（sensitive），`.mcp.json` 里
 `command` 在 build 时钉成绝对路径 —— 所以 `--binary` 传**稳定指针**
-`~/.local/jumpserver-exec-runtime/current/jumpserver-exec`（`script/publish-mcp.py` 维护，发版后不用重装）。
+`~/.local/jumpserver-exec-runtime/current/jumpserver-exec`（`jumpserver-exec runtime publish` 维护，发版后不用重装）。
 别传时间戳目录：它会被清理，插件缓存就指着空气了（`spawn … ENOENT`、工具凭空消失）。
 换机器要重新 build。
 

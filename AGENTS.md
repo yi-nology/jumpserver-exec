@@ -31,11 +31,13 @@
 ```
 （目录树含工具数口径；工具集合守卫块在 README.md 与 skills/jms-exec-ops/SKILL.md）
 main.go / init.go / server.go / workers.go / shutdown.go
-                             # 入口层（**仓根**的 package main）：serve / doctor / tools / version
+                             # 入口层（**仓根**的 package main）：serve / doctor / tools / integrations / runtime / version
 cmd/                        # 子命令（入口层 import 的**普通包**，不是二进制）
 ├── serve/                  #   跑服务：stdio MCP（默认）；`serve http` / `serve rpc` / `serve all` 选面
 ├── doctor/                 #   自检：koko 接线
-└── tools/                  #   工具目录：名字、风险、确认要求；`tools openapi` 生成 HTTP 契约
+├── tools/                  #   工具目录：名字、风险、确认要求；`tools openapi` 生成 HTTP 契约
+├── integrations/          #   接入 AI 客户端：install / build / octop（实现在底座）
+└── runtime/                #   发布到运行时目录、维护稳定指针 current：publish / status / point（实现在底座）
 biz/
 ├── handler/                # 19 个工具的实现
 ├── model/jmsexec/          # 契约的生成物（thriftgo slim 模板，产物入库）
@@ -100,17 +102,17 @@ hz 的 `router.go` / `router_gen.go` 在这里没有对应物：HTTP 面的路�
    ⇒ **已投递绝不重放**这条规矩还管着连接池：同一连接一次只跑一条命令；
    只有「通道没开起来」才重试一次。
 
-2. **改源码 ≠ 生效。** 必须走完：`./script/build.sh` → `python3 script/publish-mcp.py`
+2. **改源码 ≠ 生效。** 必须走完：`./script/build.sh` → `./bin/jumpserver-exec runtime publish`
    → **重启会话**。只改代码就汇报「已完成」是错的。
    ⚠️ **连接文件要指向稳定指针** `~/.local/jumpserver-exec-runtime/current/jumpserver-exec`
-   —— `publish-mcp.py` 每次发布成功后把 `current` 换靶到新目录，指着它的连接文件
+   —— `runtime publish` 每次发布成功后把 `current` 换靶到新目录，指着它的连接文件
    （MCP 配置、插件缓存）发版后**不用改**。还指着**时间戳目录**的连接文件是钉死的
    那一版，不会自己变 ⇒「真调」调的是**旧二进制**，而你会以为是新代码坏了。
-   `python3 script/publish-mcp.py --status` 列出每份连接文件钉的是哪一版、指向的
+   `./bin/jumpserver-exec runtime status` 列出每份连接文件钉的是哪一版、指向的
    二进制还在不在（有 MISSING ⇒ 退出码 1）；真调前先跑它。
 
 3. **不要原地覆盖二进制。** 沙箱按路径执行策略，覆盖已存在路径的二进制会被 SIGKILL
-   （exit 137、无 stderr）。发布必须进新的时间戳目录 —— `publish-mcp.py` 已经这么做了，
+   （exit 137、无 stderr）。发布必须进新的时间戳目录 —— `runtime publish` 已经这么做了，
    别自己写 `cp` 覆盖。
 
 4. **构建报 `replacement directory ... does not exist`** ⇒ Go module cache 被清空了。
@@ -409,7 +411,7 @@ SSH 协议给了一个精确的判据：服务器**先回包再执行**（RFC 42
 | **凭据** | 明文凭据不许进仓（底座 `pkg/arch/credential.go` + 本仓 `internal/arch/execution_test.go` 的 `TestThePlaintextCredentialsAreNotInTheRepository`）⇒ 守卫体一份，两个面各接一个入口 |
 | HTTP 契约 | `swagger/openapi.json` 与工具目录**逐字节**一致（`openapi_test.go`）；改了工具 / 契约 / `Version` 就跑 `./script/gen-openapi.sh`。「这道守卫会红」由 `script/mutate-swagger-guard.py` 机械证明（对照 + canary + 4 条变异，全红才算过） |
 | 自检 | `./bin/jumpserver-exec --doctor` 退出码 0（查密钥类型 / 端口 / 真实 koko 登录） |
-| 真调 | 先 `python3 script/publish-mcp.py --status`（连接文件指着 `current`、没有 MISSING），再重启会话实际调一次新工具；**重启前**可用 JSON-RPC 直接驱动已发布二进制（参考 `script/verify-mcp-launch.py`） |
+| 真调 | 先 `./bin/jumpserver-exec runtime status`（连接文件指着 `current`、没有 MISSING），再重启会话实际调一次新工具；**重启前**可用 JSON-RPC 直接驱动已发布二进制（参考 `script/verify-mcp-launch.py`） |
 
 ⚠️ **别把「编译过」说成「已完成」。** 汇报时给出：编译结果、测试结果、工具数变化、
 发布路径、自检结果、以及「**需要重启会话才生效**」这句话。
@@ -423,8 +425,8 @@ SSH 协议给了一个精确的判据：服务器**先回包再执行**（RFC 42
 
 | 现象 | 原因 | 修法 |
 |---|---|---|
-| exit 137、无 stderr | 覆盖写二进制，路径被执行策略拒了 | 发布到新时间戳目录（`script/publish-mcp.py`） |
-| MCP 起不来（`spawn … ENOENT`）、工具凭空消失 | 连接文件指着**已被清理**的旧时间戳目录 | `python3 script/publish-mcp.py --status` 找出是哪份；把它的 `command` 改指 `…-runtime/current/jumpserver-exec` |
+| exit 137、无 stderr | 覆盖写二进制，路径被执行策略拒了 | 发布到新时间戳目录（`jumpserver-exec runtime publish`） |
+| MCP 起不来（`spawn … ENOENT`）、工具凭空消失 | 连接文件指着**已被清理**的旧时间戳目录 | `./bin/jumpserver-exec runtime status` 找出是哪份；把它的 `command` 改指 `…-runtime/current/jumpserver-exec` |
 | 发版后调的还是旧二进制 | 连接文件钉着时间戳目录（不会自己变） | 同上；指向 `current` 才会跟着发版走 |
 | `Permission denied (password,publickey)` | **ed25519 密钥**，koko 只认 RSA | `--doctor` 的 `key_type` 一项；换 `ssh-rsa` |
 | `replacement directory ... does not exist` | Go module cache 被清 | `./script/restore-go-modcache.sh` |
