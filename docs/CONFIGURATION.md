@@ -125,7 +125,7 @@ mcp update name=jms-exec \
 }
 ```
 
-⚠️ **从源码构建、用 `script/publish-mcp.py` 发布的**：`command` 指向稳定指针
+⚠️ **从源码构建、用 `jumpserver-exec runtime publish` 发布的**：`command` 指向稳定指针
 `~/.local/jumpserver-exec-runtime/current/jumpserver-exec`，**别指向某个时间戳目录**
 （它会被清理，下一次启动就是 `spawn … ENOENT`）。每种连接文件该指向什么，见 §7.1。
 
@@ -523,7 +523,7 @@ pid 被回收时，cancel 会把 SIGTERM 发给一个**无关进程组**（实�
 | `jmsx_inventory` 不见了 | 有没有 REST 凭据（`JUMPSERVER_EXEC_TOKEN` / `JUMPSERVER_TOKEN` / 账号密码登录） | 没 REST 凭据时**它不注册** ⇒ 工具数是 18 不是 19 |
 | 输出少了 40 行 | 走的是哪条路 | **终端兜底路径**的窗格只有约 40 行；令牌路径是完整的 |
 | MCP 进程 exit 137 / 无 stderr | 换一个**新路径** | 受执行策略限制的环境里，覆盖已存在路径的二进制会被杀 |
-| MCP 起不来（`spawn … ENOENT`）、工具凭空消失 | `python3 script/publish-mcp.py --status` | 连接文件指着**已被清理**的旧时间戳目录；把它的 `command` 改指 `~/.local/jumpserver-exec-runtime/current/jumpserver-exec`（§7.1） |
+| MCP 起不来（`spawn … ENOENT`）、工具凭空消失 | `./bin/jumpserver-exec runtime status` | 连接文件指着**已被清理**的旧时间戳目录；把它的 `command` 改指 `~/.local/jumpserver-exec-runtime/current/jumpserver-exec`（§7.1） |
 | 发版后调的还是旧二进制 | 同上 | 连接文件钉着时间戳目录（不会自己变）；指向 `current` 才会跟着发版走 |
 | `replacement directory ... does not exist` | `./script/restore-go-modcache.sh` | Go module cache 被清空 |
 | `go mod tidy` 失败 | 别 tidy | 受限网络下抓不到测试专用依赖，手改 `go.mod` |
@@ -533,23 +533,23 @@ pid 被回收时，cancel 会把 SIGTERM 发给一个**无关进程组**（实�
 ## 7. 改代码 → 生效
 
 ```
-改代码 → ./script/build.sh → python3 script/publish-mcp.py → 重启会话
+改代码 → ./script/build.sh → ./bin/jumpserver-exec runtime publish → 重启会话
 ```
 
-`publish-mcp.py` 把二进制发布到**新的时间戳目录**（不覆盖旧的），确认它起得来，
+`jumpserver-exec runtime publish` 把二进制发布到**新的时间戳目录**（不覆盖旧的），确认它起得来，
 再把稳定指针 `current` 换靶到这个目录。**指向 `current` 的连接文件什么都不用改。**
 
 | 目录 | 是什么 | 谁改它 |
 |---|---|---|
 | 仓库源码目录 | **源码**，唯一真相 | 你 / AI |
 | `./bin/` | **构建产物** | `script/build.sh` |
-| `~/.local/jumpserver-exec-runtime/<stamp>/` | **运行时二进制**，一份一个版本（`current` 软链指向最新发布的那份） | `script/publish-mcp.py` |
+| `~/.local/jumpserver-exec-runtime/<stamp>/` | **运行时二进制**，一份一个版本（`current` 软链指向最新发布的那份） | `jumpserver-exec runtime publish` |
 | 你的 MCP 连接文件 | **接线**：`command` 指向 `…-runtime/current/jumpserver-exec` + 环境变量 | 一次性写好，之后不用动 |
 
 **改源码 ≠ 生效。** 已经跑起来的 MCP 进程还持有旧二进制，必须重启会话。
 
 > ⚠️ 发布必须进**新的时间戳目录**。在某些受执行策略限制的环境里，原地覆盖二进制会被杀
-> （exit 137、无 stderr）。`publish-mcp.py` 已经这么做了，不要自己写 `cp` 覆盖。
+> （exit 137、无 stderr）。`runtime publish` 已经这么做了，不要自己写 `cp` 覆盖。
 
 改完记得看工具数：执行面加一个工具应该 **N+1**（现口径 19 → 20）。没变说明注册表漏了。
 ⚠️ **没有 REST 凭据时那个数是 18**（`jmsx_inventory` 不注册）。
@@ -574,14 +574,33 @@ pid 被回收时，cancel 会把 SIGTERM 发给一个**无关进程组**（实�
 连接文件看着完好，工具却没了。
 
 ```bash
-python3 script/publish-mcp.py --status                    # 每份连接文件钉的版本、指向的还在不在（有 MISSING ⇒ 退出码 1）
-python3 script/publish-mcp.py --point 20261224-133250     # 回滚 / 首次采用：把 current 指到已有的时间戳目录
+./bin/jumpserver-exec runtime status                    # 每份连接文件钉的版本、指向的还在不在（有 MISSING ⇒ 退出码 1）
+./bin/jumpserver-exec runtime point 20261224-133250     # 回滚 / 首次采用：把 current 指到已有的时间戳目录
 ```
 
-`--status` 与清理只认**已知位置**的连接文件（`~/.minimax/mcp.json`、ZCode 配置与插件缓存、
+`runtime status` 与清理只认**已知位置**的连接文件（`~/.minimax/mcp.json`、ZCode 配置与插件缓存、
 Qoder、CodeBuddy、MiMo）；别的位置用 `JMS_RUNTIME_READERS` 追加（glob，`os.pathsep` 隔开）。
 不认识的连接文件，清理也保护不到。**读不了**的连接文件（权限）它指着谁不知道 ⇒
-`--status` 明说并退出码 1，清理整轮不删。清理只碰时间戳形状的目录，运行时根下别的东西不动。
+`runtime status` 明说并退出码 1，清理整轮不删。清理只碰时间戳形状的目录，运行时根下别的东西不动。
+
+**`runtime` 子命令的旋钮与退出码**（`runtime --help` 是全文）：
+
+| 环境变量 | 作用 | 默认 |
+|---|---|---|
+| `JMS_RUNTIME_ROOT` | 运行时根（`--root` 优先） | `~/.local/jumpserver-exec-runtime` |
+| `JMS_MCP_CONFIG` | 正牌连接文件（`--mcp-config` 优先） | `~/.minimax/mcp.json` |
+| `JMS_MCP_SERVER` | 正牌连接文件里本服务的条目名（`--server` 优先） | `jms-exec` |
+| `JMS_RUNTIME_READERS` | 追加要扫描的连接文件（glob，`os.pathsep` 隔开） | （无） |
+
+| 退出码 | 什么时候 |
+|---|---|
+| `0` | 做成了 |
+| `1` | 新二进制没起来（`publish`）；有连接文件指着不存在的二进制、或有连接文件读不了（`status`）；要指的时间戳目录不存在（`point`）；**或者**发布成功但连接文件没迁成（`publish --repoint`）—— 最后这一种**不是发布失败**：`--json` 的 stdout 上仍有完整结论，`repoint_error` 是原因，新版已经在 `current` 上 |
+| `2` | 用法错误：旗标写错、`--keep < 1`、`--launch-timeout <= 0`、时间戳形状不对、多给或少给位置参数 |
+
+三个子命令都认 `--json`（结论交给 stdout，人的进度行走 stderr）。`--keep` 与 `--launch-timeout` 传 0 或负数是
+**用法错误**，不是「不保留 / 不等」。连接文件的 `command` 写成 argv 数组（MiMo 等）或以 `~` 开头，
+迁移与清理同样认。
 
 > 开发环境的完整流程、验证要求与常见坑见 [`DEVELOPMENT.md`](DEVELOPMENT.md)。
 

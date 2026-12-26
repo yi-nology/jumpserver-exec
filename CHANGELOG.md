@@ -6,10 +6,37 @@
 ## [Unreleased]
 
 ### 变更
+- **发布不再是 Python 脚本**：`script/publish-mcp.py` 与它的测试（`script/test_publish_mcp.py`）移除，
+  改为二进制自己的子命令 `jumpserver-exec runtime publish|status|point`（无需 Python）。实现只有一份，在底座
+  `pkg/integrations`，随 `go test ./...` 一起跑。命令对照：`python3 script/publish-mcp.py` →
+  `./bin/jumpserver-exec runtime publish`；`--status` → `runtime status`；`--point <时间戳>` → `runtime point <时间戳>`。
+  ⚠️ 底座抬到 kit v0.24.0。
 
 ### 新增
+- `runtime publish --json`：发布结论以 JSON 交给 stdout（`ok` / `binary` / `connection_path` / `launch` /
+  `provenance` / `pruned` / `repoint`），人的进度行走 stderr —— 发版链据此走下一步。
+- `runtime publish --repoint <连接文件> --server <条目>`：发布顺手把连接文件里跟随本服务的条目
+  （正主、已指着 `current` 的、与正主指着同一目录的，如 `jms-exec-1060`）迁到新版本；钉版的不动；
+  `current` 没真的指到新目录就不迁（这条核实在实现里）。
+- `runtime publish --from / --env KEY=VALUE / --keep N / --launch-timeout`；`runtime point <时间戳>`
+  时间戳写在旗标前后都认。
+- `integrations install / build --binary <时间戳路径>` 时提示「这是钉版、稳定指针在哪」，但**不改写**
+  传入的路径（钉一版是正当需求）。
 
 ### 修复
+- 启动自检的收尾不再可能被拖住，也不再留孤儿（被检进程留下的子进程整组收掉，`Wait` 另有兜底上限）；
+  应答判据收紧为「stdout 出现一行 id 对得上的 JSON-RPC 应答」。
+- 出处读取不再依赖 PATH 上的 `go`（直接读二进制的构建信息）。
+- `runtime publish --repoint` 在**发布成功、只是连接文件没迁成**时（例如连接文件带注释）：退出码仍是 1，但
+  stdout 上有完整结论（`ok=true` + `repoint_error` 说原因），stderr 说清「新版已发布、current 已换靶」；
+  发版链据此**继续走**，不再把它说成「别指向一个起不来的二进制」。
+- 旗标写错是**用法错误**（退出码 2，不再把 flag 包的话打第二遍）；`--keep < 1` 与 `--launch-timeout <= 0`
+  报用法错误（此前静默回落成默认值）；`--` 之后全是位置参数；`runtime point --json` 也交回机读结论。
+- 「按设计拒绝服务」收紧：启动即退、又**没点名缺哪个配置项**的二进制不再被当成「起得来」（此前任何
+  非 panic 的 stderr 输出都算，真 bug 也会被换到 `current` 上）；失败原因取 `FATAL` 那一行（真二进制在
+  它前面还有第三方库的 WARNING）。
+- 连接文件迁移认 argv 数组形态与 `~` 开头的 `command`（与清理同一个判据）；迁移结论的 JSON **不带**条目的
+  env（里面是凭据）；连接文件不存在不再被说成「不是合法 JSON」；env 里不是字符串的值会点名报出。
 
 ### 已知缺口
 

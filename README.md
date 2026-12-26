@@ -203,11 +203,13 @@ jumpserver-exec --doctor   # 接线 + 真实 koko 登录验证
 ```
 .
 ├── main.go / init.go / server.go / workers.go / shutdown.go
-│                                ← 入口层（**仓根**的 package main）：serve / doctor / tools / version
+│                                ← 入口层（**仓根**的 package main）：serve / doctor / tools / integrations / runtime / version
 ├── cmd/                        ← 子命令（入口层 import 的**普通包**，不是二进制）
 │   ├── serve/                  ← 跑服务：stdio MCP（默认）；http/rpc/all 三种子命令选面
 │   ├── doctor/                 ← 自检：koko 接线
-│   └── tools/                  ← 工具目录：名字、风险、确认要求；`tools openapi` 生成 HTTP 契约
+│   ├── tools/                  ← 工具目录：名字、风险、确认要求；`tools openapi` 生成 HTTP 契约
+│   ├── integrations/          ← 接入 AI 客户端：install / build / octop（实现在底座）
+│   └── runtime/                ← 发布到运行时目录、维护稳定指针 current：publish / status / point（实现在底座）
 ├── biz/                        ← 业务
 │   ├── handler/                ← 19 个工具的实现
 │   ├── model/jmsexec/          ← 输出契约的生成物（thriftgo，产物入库）

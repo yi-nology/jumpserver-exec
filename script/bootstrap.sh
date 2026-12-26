@@ -10,7 +10,7 @@
 #     JMS_BIN_DIR=/some/where ./script/bootstrap.sh    # 跑别处安装的那份
 #
 # 它启动的是**已安装**的那一份：script/build.sh 把它编到 ./bin/，
-# script/publish-mcp.py 把它发布到 ~/.local/<...>-runtime/<时间戳>/。
+# `jumpserver-exec runtime publish` 把它发布到 ~/.local/<...>-runtime/<时间戳>/。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,7 +23,8 @@ if [ -x "$ROOT/bin/$NAME" ]; then
   exec "$ROOT/bin/$NAME"
 fi
 
-# 其次是运维指定的目录（发布脚本把副本放在那儿）。
+# 其次是运维指定的目录（比如手工拷一份过去的；runtime publish 不往这儿放，
+# 它发到 ~/.local/<...>-runtime/<时间戳>/）。
 BIN_DIR="${JMS_BIN_DIR:-$HOME/.local/bin}"
 if [ -x "$BIN_DIR/$NAME" ]; then
   exec "$BIN_DIR/$NAME"
