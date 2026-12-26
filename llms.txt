@@ -5,7 +5,7 @@
 ## 机器事实
 
 - module: `github.com/yi-nology/jumpserver-exec`
-- version: `v0.27.2`
+- version: `v0.27.3`
 - binary: `jumpserver-exec`（子命令：`serve` / `doctor` / `tools` / `version`）
 - MCP server 名: `jms-exec`（多套堡垒机加站点后缀，如 `jms-exec-1060`），工具前缀 `jmsx_*`
 - 工具数: 19（配了 REST 凭据）；**18**（没有 REST 凭据时 `jmsx_inventory` 不注册）

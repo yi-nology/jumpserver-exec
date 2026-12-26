@@ -1,6 +1,6 @@
 # JumpServer 执行面 MCP 服务使用指南（按 JumpServer 版本）
 
-> 适用版本：`jumpserver-exec` **v0.27.2**（底座 `jumpserver-kit` v0.23.2）。
+> 适用版本：`jumpserver-exec` **v0.27.3**（底座 `jumpserver-kit` v0.23.2）。
 > MCP 服务器名 `jms-exec`（多套堡垒机可加站点后缀，如 `jms-exec-1060`），工具前缀 `jmsx_*`，
 > 共 **19 个工具**（**没有 REST 凭据时 18 个**：`jmsx_inventory` 不注册）。
 > 接线 / 环境变量 / 故障对照见 [`CONFIGURATION.md`](CONFIGURATION.md)；
