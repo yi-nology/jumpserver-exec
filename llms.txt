@@ -5,12 +5,12 @@
 ## 机器事实
 
 - module: `github.com/yi-nology/jumpserver-exec`
-- version: `v0.27.3`
+- version: `v0.28.0`
 - binary: `jumpserver-exec`（子命令：`serve` / `doctor` / `tools` / `integrations` / `runtime` / `version`）
 - MCP server 名: `jms-exec`（多套堡垒机加站点后缀，如 `jms-exec-1060`），工具前缀 `jmsx_*`
 - 工具数: 19（配了 REST 凭据）；**18**（没有 REST 凭据时 `jmsx_inventory` 不注册）
 - Go: 1.27.x
-- 共用底座: `github.com/yi-nology/jumpserver-kit` v0.23.2
+- 共用底座: `github.com/yi-nology/jumpserver-kit` v0.24.0
 - 管理面姊妹服务: `github.com/yi-nology/jumpserver-mgmt`（102 个工具）
 
 ## JumpServer 版本支持
