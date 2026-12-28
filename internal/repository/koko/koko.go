@@ -25,9 +25,10 @@ package koko
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"io"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -297,8 +298,30 @@ func (c Config) target() string {
 // It is the fallback backend. Open picks it when the connection-token path is
 // unavailable or refused — see backend.go for why the choice between them is
 // made before anything is executed and never after.
+// validateTUISelector refuses control characters in the values typed into the
+// koko PTY. A CR/LF/ESC in an asset or account name would be delivered as
+// keystrokes to the interactive panel (selecting some other asset or running a
+// command in the UI), so it is rejected before any dial.
+func validateTUISelector(field, value string) error {
+	for _, r := range value {
+		if r < 0x20 || r == 0x7f {
+			return fmt.Errorf("%s %q contains control characters; refusing to type it into the koko terminal", field, value)
+		}
+	}
+	return nil
+}
+
 func OpenTUI(ctx context.Context, cfg Config, asset, account string, timeout time.Duration) (*Koko, error) {
 	started := time.Now()
+	if strings.TrimSpace(asset) == "" {
+		return nil, fmt.Errorf("asset is required: refusing to let the koko terminal connect to the first asset in its list")
+	}
+	if err := validateTUISelector("asset", asset); err != nil {
+		return nil, err
+	}
+	if err := validateTUISelector("account", account); err != nil {
+		return nil, err
+	}
 	// ⚠️ An unset host is refused BEFORE anything is dialled.
 	//
 	// The address would be ":2222", and Go reads an empty host as THIS
@@ -925,6 +948,9 @@ func resolveConnectedAccount(want, name, username string) (string, error) {
 }
 
 func (k *Koko) selectAsset(timeout time.Duration) error {
+	if err := validateTUISelector("asset", k.Asset); err != nil {
+		return err
+	}
 	// 1. Wait for a landing page to render. v5 lands on a command menu and
 	// takes a different input protocol, so the generation decides the walk.
 	screen, v5, err := k.waitForPanel(timeout)
@@ -1125,6 +1151,9 @@ func landingEchoes(frame, asset string) bool {
 // painted, the keystrokes went somewhere, and typing the search line again
 // would land in that prompt instead.
 func (k *Koko) searchV5Asset(timeout time.Duration) (int, string, error) {
+	if err := validateTUISelector("asset", k.Asset); err != nil {
+		return 0, "", err
+	}
 	time.Sleep(1200 * time.Millisecond)
 	deadline := time.Now().Add(timeout)
 	var frame string
@@ -1388,6 +1417,18 @@ func (k *Koko) Exec(command string, timeout time.Duration) (string, int, bool, e
 // would overwrite lastOutput with the bookkeeping command's own output — and a
 // subsequent full read would then return the size of the file instead of the
 // file. Only the caller's command is worth keeping.
+// newCapturePath returns an unpredictable capture file name: 128 bits from
+// crypto/rand. The old name (/tmp/.jmsx-out-<epoch>-<pid>) was guessable and
+// world-readable (default umask): a local user could pre-create a symlink and
+// make tee overwrite another file, or read the command output.
+func newCapturePath() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	return "/tmp/.jmsx-out-" + hex.EncodeToString(b[:]), nil
+}
+
 func (k *Koko) exec(command string, timeout time.Duration, capture bool) (string, int, bool, error) {
 	m := newMarks()
 	k.epoch += lineEpochStride
@@ -1409,13 +1450,19 @@ func (k *Koko) exec(command string, timeout time.Duration, capture bool) (string
 		// chunks. Re-running the command instead is not an option: it may append,
 		// delete or otherwise have side effects, so the answer has to come from
 		// this run.
-		rawFile = fmt.Sprintf("/tmp/.jmsx-out-%d-%d", epoch, os.Getpid())
+		var pathErr error
+		rawFile, pathErr = newCapturePath()
+		if pathErr != nil {
+			return "", -1, false, notSent(fmt.Errorf("create capture path: %w", pathErr))
+		}
 		k.lastOutput = rawFile
 	}
 
 	tee := ""
 	if rawFile != "" {
-		tee = "tee " + rawFile + " | "
+		// umask 077 makes tee create the capture 0600 (the default umask
+		// left command output world-readable on shared hosts).
+		tee = "(umask 077; tee " + rawFile + ") | "
 	}
 	wrapped := fmt.Sprintf(
 		"{ echo %s; %s; echo \"%s\"$?; } 2>&1 | "+tee+"cat -n | "+

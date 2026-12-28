@@ -400,6 +400,10 @@ func checkAssetUsable(ctx context.Context, cfg Config, asset, account string) er
 			return fmt.Errorf("account %q is a dynamic one: its login name is chosen at "+
 				"connect time and the terminal path cannot supply it", account)
 		}
+		if !a.Active {
+			return fmt.Errorf("account %q is disabled on the asset (is_active=false): "+
+				"a disabled account cannot be logged into", account)
+		}
 		return nil
 	}
 	return nil

@@ -42,6 +42,12 @@ func registerRunTool(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 		if len(args.Commands) == 0 {
 			return render.Failf("commands is required and must not be empty")
 		}
+		if err := checkAssetArg(args.Asset); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.Account); err != nil {
+			return render.Failf("%v", err)
+		}
 		// The worst command of the batch decides: one destructive command in
 		// the list is enough to ask for the confirmation.
 		cmdClass := jms.CommandClass_READ

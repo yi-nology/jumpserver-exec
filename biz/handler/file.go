@@ -58,6 +58,12 @@ func registerPutFileTool(r *reg.Registry, cfg config.Config) {
 		if strings.TrimSpace(args.RemotePath) == "" {
 			return render.Failf("remote_path is required")
 		}
+		if err := checkAssetArg(args.Asset); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.Account); err != nil {
+			return render.Failf("%v", err)
+		}
 		sources := []string{}
 		if args.LocalPath != "" {
 			sources = append(sources, "local_path")
@@ -77,14 +83,17 @@ func registerPutFileTool(r *reg.Registry, cfg config.Config) {
 				strings.Join(sources, ", "))
 		}
 		timeout := commandTimeout(args.Timeout, 60)
-
-		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, timeout+120*time.Second)
-		if err != nil {
-			return fail(err)
+		// Validate every local argument BEFORE opening a session and before
+		// touching the remote file: an invalid mode used to be rejected only
+		// AFTER the upload had already overwritten the destination.
+		if args.Mode != "" && !modePattern.MatchString(args.Mode) {
+			return render.Failf("mode must be 3-4 octal digits (e.g. 700, 0644), got %q", args.Mode)
 		}
-		defer s.Close()
-
-		var tr *koko.TransferResult
+		var (
+			localFile   string
+			inlineBytes []byte
+			inlineLabel string
+		)
 		switch {
 		case args.LocalPath != "":
 			st, err := os.Stat(args.LocalPath)
@@ -94,42 +103,45 @@ func registerPutFileTool(r *reg.Registry, cfg config.Config) {
 			if st.IsDir() {
 				return render.Failf("%s is a directory; only single files are supported", args.LocalPath)
 			}
-			tr, err = s.PutFile(args.LocalPath, args.RemotePath, timeout)
+			localFile = args.LocalPath
+		case args.Content != "":
+			inlineBytes = []byte(args.Content)
+			inlineLabel = "(inline content)"
+		default:
+			raw, err := encoding.Base64DecodeBytes(args.ContentB64)
+			if err != nil {
+				return render.Failf("content_base64 is not valid base64: %v", err)
+			}
+			inlineBytes = raw
+			inlineLabel = "(inline base64)"
+		}
+
+		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, timeout+120*time.Second)
+		if err != nil {
+			return fail(err)
+		}
+		defer s.Close()
+
+		var tr *koko.TransferResult
+		if localFile != "" {
+			tr, err = s.PutFile(localFile, args.RemotePath, timeout)
 			if err != nil {
 				// The typed error, not its text: a half-written file is
 				// exactly the case where the caller has to know whether
 				// the bytes reached the machine (see jmsx_exec).
 				return fail(err)
 			}
-		case args.Content != "":
-			tr, err = s.PutBytes([]byte(args.Content), args.RemotePath, timeout)
+		} else {
+			tr, err = s.PutBytes(inlineBytes, args.RemotePath, timeout)
 			if err != nil {
 				return fail(err)
 			}
-			tr.LocalPath = "(inline content)"
-		default:
-			raw, err := encoding.Base64DecodeBytes(args.ContentB64)
-			if err != nil {
-				return render.Failf("content_base64 is not valid base64: %v", err)
-			}
-			tr, err = s.PutBytes(raw, args.RemotePath, timeout)
-			if err != nil {
-				return fail(err)
-			}
-			tr.LocalPath = "(inline base64)"
+			tr.LocalPath = inlineLabel
 		}
 		if args.Mode != "" {
 			// The mode is a PERM BITS field, not a free-form argument to a
-			// chmod line. Two gates, in order: a 3-4 octal digit whitelist
-			// (schema tags cannot express a pattern here, so the handler
-			// owns it), then quoting — so even a value that someday slips
-			// past the whitelist stays one argument. The reason this is
-			// two gates and not one: the classifier only ever sees the
-			// tool's name, so a `; rm -rf` smuggled through this field
-			// would run OUTSIDE every gate and trail this repo has.
-			if !modePattern.MatchString(args.Mode) {
-				return render.Failf("mode must be 3-4 octal digits (e.g. 700, 0644), got %q", args.Mode)
-			}
+			// chmod line. It was already whitelisted before the session;
+			// quoting keeps even a future slip one argument.
 			if _, _, _, err := s.Run(
 				fmt.Sprintf("chmod %s %s", shellx.Quote(args.Mode), shellx.Quote(args.RemotePath)), timeout); err != nil {
 				// The upload itself landed; only the mode did not. Keep the
@@ -195,6 +207,12 @@ func registerPutDirTool(r *reg.Registry, cfg config.Config) {
 		}
 		if strings.TrimSpace(args.RemotePath) == "" {
 			return render.Failf("remote_path is required")
+		}
+		if err := checkAssetArg(args.Asset); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.Account); err != nil {
+			return render.Failf("%v", err)
 		}
 		// The dry run answers BEFORE any session exists: the prescan is
 		// local, and everything the real call would stream is already known
@@ -291,6 +309,18 @@ func registerRelayDirTool(r *reg.Registry, cfg config.Config) {
 		if strings.TrimSpace(args.DestinationPath) == "" {
 			return render.Failf("destination_path is required")
 		}
+		if err := checkAssetArg(args.Source); err != nil {
+			return render.Failf("source: %v", err)
+		}
+		if err := checkAssetArg(args.Destination); err != nil {
+			return render.Failf("destination: %v", err)
+		}
+		if err := checkAccountArg(args.SourceAccount); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.DestinationAccount); err != nil {
+			return render.Failf("%v", err)
+		}
 		timeout := commandTimeout(args.Timeout, 300)
 
 		res, err := koko.RelayDir(ctx, cfg.Koko, args.Source, args.SourcePath, args.Destination, args.DestinationPath, args.SourceAccount, args.DestinationAccount, timeout)
@@ -344,6 +374,12 @@ func registerGetDirTool(r *reg.Registry, cfg config.Config) {
 		}
 		if strings.TrimSpace(args.LocalPath) == "" {
 			return render.Failf("local_path is required")
+		}
+		if err := checkAssetArg(args.Asset); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.Account); err != nil {
+			return render.Failf("%v", err)
 		}
 		if err := checkLocalDownload(cfg.ReadOnly, args.LocalPath, args.Confirm, "jmsx_get_dir"); err != nil {
 			return render.Failf("%v", err)
@@ -427,6 +463,12 @@ func registerGetFileTool(r *reg.Registry, cfg config.Config) {
 		OutputSchema: render.Schema[jmsexec.GetFileResult]()}, func(ctx context.Context, _ *mcp.CallToolRequest, args getArgs) (*mcp.CallToolResult, any, error) {
 		if strings.TrimSpace(args.RemotePath) == "" {
 			return render.Failf("remote_path is required")
+		}
+		if err := checkAssetArg(args.Asset); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.Account); err != nil {
+			return render.Failf("%v", err)
 		}
 		if err := checkLocalDownload(cfg.ReadOnly, args.LocalPath, args.Confirm, "jmsx_get_file"); err != nil {
 			return render.Failf("%v", err)
@@ -527,6 +569,18 @@ func registerRelayTool(r *reg.Registry, cfg config.Config) {
 		}
 		if strings.TrimSpace(args.SourcePath) == "" || strings.TrimSpace(args.DestinationPath) == "" {
 			return render.Failf("both source_path and destination_path are required")
+		}
+		if err := checkNoControlChars("source", args.Source); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkNoControlChars("destination", args.Destination); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.SourceAccount); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.DestinationAccount); err != nil {
+			return render.Failf("%v", err)
 		}
 		timeout := commandTimeout(args.Timeout, 120)
 		res, err := koko.Relay(ctx, cfg.Koko, args.Source, args.SourcePath,

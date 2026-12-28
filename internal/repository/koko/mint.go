@@ -188,6 +188,10 @@ func pickAccount(ctx context.Context, cfg Config, assetID, want string) (jmsapi.
 				"account: the login name is chosen when connecting, and this client cannot "+
 				"supply it", want)
 		}
+		if !a.Active {
+			return jmsapi.AccountRef{}, fmt.Errorf("account %q is disabled on the asset (is_active=false): "+
+				"a disabled account cannot be logged into", want)
+		}
 		return a, nil
 	}
 

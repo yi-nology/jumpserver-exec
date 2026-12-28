@@ -66,6 +66,12 @@ func registerBgStartTool(r *reg.Registry, cfg config.Config, mem approvalMemory)
 		if strings.TrimSpace(args.Command) == "" {
 			return render.Failf("command is required")
 		}
+		if err := checkAssetArg(args.Asset); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.Account); err != nil {
+			return render.Failf("%v", err)
+		}
 		path, err := validateBgPath(args.Path)
 		if args.Path == "" {
 			path, err = validateBgPath(defaultBgOutputPath())
@@ -390,6 +396,12 @@ func registerBgCheckTool(r *reg.Registry, cfg config.Config) {
 			"this check remove them once it reports a finished state — a finished check without cleanup answers with a note " +
 			"saying the files are still there.",
 		OutputSchema: render.Schema[jmsexec.BgCheckResult]()}, func(ctx context.Context, _ *mcp.CallToolRequest, args bgCheckArgs) (*mcp.CallToolResult, any, error) {
+		if err := checkAssetArg(args.Asset); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.Account); err != nil {
+			return render.Failf("%v", err)
+		}
 		// cleanup 在机器上删文件，是写不是读：没带 confirm 就拒——拒在开
 		// 会话之前（零副作用），带 risk/blocked，与命令工具的拒绝同词汇。
 		// 这是 verifier 抓的洞：cleanup 曾被当成 read 放行（只读模式
@@ -581,6 +593,12 @@ func registerBgCancelTool(r *reg.Registry, cfg config.Config) {
 		OutputSchema: render.Schema[jmsexec.BgCancelResult]()}, func(ctx context.Context, _ *mcp.CallToolRequest, args bgCancelArgs) (*mcp.CallToolResult, any, error) {
 		path, err := validateBgPath(args.Path)
 		if err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAssetArg(args.Asset); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.Account); err != nil {
 			return render.Failf("%v", err)
 		}
 		// 杀进程组是机器上的写：没带 confirm 就拒——拒在开会话之前（零副作用），

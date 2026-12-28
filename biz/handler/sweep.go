@@ -207,6 +207,12 @@ func registerExecMultiTool(r *reg.Registry, cfg config.Config, mem approvalMemor
 		if strings.TrimSpace(args.Command) == "" {
 			return render.Failf("command is required")
 		}
+		if err := checkAssetsList(args.Assets); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.Account); err != nil {
+			return render.Failf("%v", err)
+		}
 		cmdClass := risk.Classify(args.Command)
 		// The plan and the run have to agree on the numbers, so the
 		// defaults are resolved once and both use them.

@@ -138,6 +138,12 @@ func registerCollectTool(r *reg.Registry, cfg config.Config, mem approvalMemory)
 		if len(args.Checks) == 0 {
 			return render.Failf("checks is required and must not be empty")
 		}
+		if err := checkAssetArg(args.Asset); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.Account); err != nil {
+			return render.Failf("%v", err)
+		}
 		// The checks are the caller's own commands, so this tool is judged
 		// like a command runner: a destructive one is not executed without
 		// the confirmation.
@@ -209,6 +215,12 @@ func registerCollectMultiTool(r *reg.Registry, cfg config.Config, mem approvalMe
 		}
 		if len(args.Checks) == 0 {
 			return render.Failf("checks is required and must not be empty")
+		}
+		if err := checkAssetsList(args.Assets); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.Account); err != nil {
+			return render.Failf("%v", err)
 		}
 		// The checks are the caller's own commands, so this tool is judged
 		// like a command runner: a destructive one is not executed without
