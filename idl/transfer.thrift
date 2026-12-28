@@ -207,7 +207,7 @@ struct RelayResult {
   /** 目标机器上的路径。 */
   4: required string destination_path,
   /** 传了多少字节。 */
-  5: required i32 bytes,
+  5: required i64 bytes,
   /** 分几块传的。 */
   6: optional i32 chunks,
   /** 用了多久。 */

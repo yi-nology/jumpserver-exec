@@ -48,9 +48,9 @@ func TestMeasuredCostReportsTheMedian(t *testing.T) {
 	recordWalk(7*time.Second, tagToken)
 	recordWalk(9*time.Second, tagToken)
 	recordWalk(8*time.Second, tagToken)
-	recordCommand(1500 * time.Millisecond)
-	recordCommand(1000 * time.Millisecond)
-	recordCommand(2000 * time.Millisecond)
+	recordCommand(1500*time.Millisecond, tagToken)
+	recordCommand(1000*time.Millisecond, tagToken)
+	recordCommand(2000*time.Millisecond, tagToken)
 
 	c := MeasuredCost(BackendToken)
 	if !c.WalkMeasured || !c.CommandMeasured {
@@ -99,7 +99,7 @@ func TestCostLogIsBounded(t *testing.T) {
 func TestRecordIgnoresNonsense(t *testing.T) {
 	resetCosts()
 	recordWalk(0*time.Second, tagToken)
-	recordCommand(-time.Second)
+	recordCommand(-time.Second, tagToken)
 	c := MeasuredCost(BackendToken)
 	if c.WalkMeasured || c.CommandMeasured {
 		t.Errorf("a zero-length measurement was taken: %+v", c)
@@ -143,6 +143,27 @@ func TestMeasuredCostPicksTheBackendYouAskFor(t *testing.T) {
 
 // "auto" means the connection token is preferred, so that is where the
 // numbers come from.
+// Commands are recorded under the backend that actually ran them: a plan
+// for backend=tui reads the TUI command median, which used to be empty
+// because every command was recorded under tagToken (#68).
+func TestMeasuredCostRecordsCommandsUnderTheBackendThatRanThem(t *testing.T) {
+	resetCosts()
+	recordCommand(3*time.Second, tagTUI)
+
+	token := MeasuredCost(BackendToken)
+	if token.CommandMeasured || token.CommandSamples != 0 {
+		t.Errorf("token command cost = measured:%v samples:%d, want unmeasured with no TUI samples", token.CommandMeasured, token.CommandSamples)
+	}
+	tui := MeasuredCost(BackendTUI)
+	if !tui.CommandMeasured || tui.CommandSeconds != 3 || tui.CommandSamples != 1 {
+		t.Errorf("tui command cost = measured:%v seconds:%v samples:%d, want measured 3s/1",
+			tui.CommandMeasured, tui.CommandSeconds, tui.CommandSamples)
+	}
+	if got := backendCostTag(&fakeBackend{}); got != tagTUI {
+		t.Errorf("backendCostTag(koko TUI) = %q, want %q", got, tagTUI)
+	}
+}
+
 func TestMeasuredCostPrefersTheTokenPath(t *testing.T) {
 	resetCosts()
 	recordWalk(1*time.Second, tagToken)

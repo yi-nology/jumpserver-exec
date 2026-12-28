@@ -167,12 +167,20 @@ func registerPutFileTool(r *reg.Registry, cfg config.Config) {
 			out.Mode = jms.Opt(tr.Mode)
 		}
 		if !tr.ChecksumMatch {
-			// The size matched, so the size check did not catch this. Say so
-			// plainly: a file whose content does not match is worse than a
-			// transfer that failed loudly.
-			out.Warning = jms.Opt("the checksum on the host does not match the bytes that were sent, " +
-				"so the file is not intact even though its size matches. Re-upload, and do not " +
-				"rely on this file")
+			if strings.TrimSpace(tr.RemoteSHA256) == "" {
+				// The host could not compute a checksum; the size matched, so
+				// this is "not verified", not "corrupt" (#65).
+				out.Warning = jms.Opt("the checksum of the file on the host could not be computed " +
+					"(is sha256sum available there?), so the upload was not verified against the host; " +
+					"its size matched")
+			} else {
+				// The size matched, so the size check did not catch this. Say so
+				// plainly: a file whose content does not match is worse than a
+				// transfer that failed loudly.
+				out.Warning = jms.Opt("the checksum on the host does not match the bytes that were sent, " +
+					"so the file is not intact even though its size matches. Re-upload, and do not " +
+					"rely on this file")
+			}
 		}
 		return render.Text(out)
 	})
@@ -530,7 +538,16 @@ func getFileWarnings(res *koko.GetResult, fullRead bool) []string {
 		return nil
 	}
 	var warnings []string
-	if !res.ChecksumMatch {
+	switch {
+	case res.ChecksumMatch:
+		// The bytes that arrived match the host's own checksum.
+	case strings.TrimSpace(res.RemoteSHA256) == "":
+		// The host could not compute a checksum (sha256sum missing, or the
+		// read failed). That is "not verified", not "corrupt": claiming a
+		// complete copy was damaged is a false alarm (#65).
+		warnings = append(warnings, "the checksum of the file on the host could not be computed "+
+			"(is sha256sum available there?), so the copy was not verified against the host")
+	default:
 		warnings = append(warnings, "the checksum of the bytes that arrived does not match the file on the host, "+
 			"so the copy is not intact. Re-download, and do not use this copy")
 	}
@@ -593,7 +610,7 @@ func registerRelayTool(r *reg.Registry, cfg config.Config) {
 			SourcePath:              res.SourcePath,
 			DestinationAsset:        res.DestAsset,
 			DestinationPath:         res.DestPath,
-			Bytes:                   int32(res.Bytes),
+			Bytes:                   res.Bytes,
 			Chunks:                  jms.OptInt32(int32(res.Chunks)),
 			Seconds:                 jms.OptFloat64(res.Seconds),
 			SourceSha256Prefix:      jms.Opt(res.SourceSHA256),

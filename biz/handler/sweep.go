@@ -37,7 +37,7 @@ import (
 // and the copies differed in more than taste — one could stop handing out
 // work, the other could not, and neither said so. One pool with explicit
 // options is one thing to reason about.
-func runSweep[T any](assets []string, concurrency int, opts sweepOptions[T], work func(asset string) T) []T {
+func runSweep[T any](ctx context.Context, assets []string, concurrency int, opts sweepOptions[T], work func(asset string) T) []T {
 	results := make([]T, len(assets))
 	jobs := make(chan int)
 	var (
@@ -67,16 +67,30 @@ func runSweep[T any](assets []string, concurrency int, opts sweepOptions[T], wor
 	}
 feed:
 	for idx := range assets {
+		// A canceled caller stops the sweep from handing out more work:
+		// the assets not dispatched yet stay zero rows ("never attempted")
+		// instead of opening sessions nobody is waiting for any more.
+		select {
+		case <-ctx.Done():
+			break feed
+		default:
+		}
 		if stopped.Load() {
 			results[idx] = opts.SkippedRow(assets[idx])
 			continue
 		}
 		if opts.FeedBudget <= 0 {
-			jobs <- idx
+			select {
+			case jobs <- idx:
+			case <-ctx.Done():
+				break feed
+			}
 			continue
 		}
 		select {
 		case jobs <- idx:
+		case <-ctx.Done():
+			break feed
 		case <-time.After(opts.FeedBudget):
 			break feed
 		}
@@ -252,7 +266,7 @@ func registerExecMultiTool(r *reg.Registry, cfg config.Config, mem approvalMemor
 		// call-level state can only be "maybe sent" — the other hosts
 		// ran their commands, so "not sent" would be a lie.
 		var maybeRunning atomic.Bool
-		results := runSweep(args.Assets, concurrency, sweepOptions[*jmsexec.HostResult]{
+		results := runSweep(ctx, args.Assets, concurrency, sweepOptions[*jmsexec.HostResult]{
 			SkipBlank: true,
 			StopAfter: func(row *jmsexec.HostResult) bool { return !row.GetOk() && args.StopOnError },
 			SkippedRow: func(asset string) *jmsexec.HostResult {

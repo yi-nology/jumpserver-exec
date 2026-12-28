@@ -17,6 +17,34 @@ import (
 	"github.com/yi-nology/jumpserver-kit/pkg/risk"
 )
 
+// commandWarnings collects every warning that applies to ONE command result.
+//
+// The answer has one warning field and three different things can be wrong at
+// the same time (the token path fell back, the output was truncated, the exit
+// code is unavailable). Assigning each one to the same field let the last one
+// silently erase the others (#64); the caller gets all of them, joined.
+func commandWarnings(fallbackReason string, truncated bool, code int) []string {
+	var warnings []string
+	if fallbackReason != "" {
+		// The fast path being unavailable is the operator's to fix, and
+		// silently paying the slow price hides it.
+		warnings = append(warnings, fmt.Sprintf(
+			"the connection-token backend was unavailable, so this session went through the koko "+
+				"terminal instead, which costs about ten seconds more to open: %s", fallbackReason))
+	}
+	if truncated {
+		warnings = append(warnings, "output was longer than the terminal window, so the top "+
+			"is missing. Narrow the result (pipe through head/tail/grep) or re-run "+
+			"with full=true, before drawing conclusions from it.")
+	}
+	if code < 0 {
+		warnings = append(warnings, "exit code unavailable (-1): the command most likely "+
+			"terminated the shell (bare `exit`) or produced output the terminal "+
+			"parser could not recover. Wrap it in a subshell, e.g. `sh -c '...'`.")
+	}
+	return warnings
+}
+
 // The command tools: run a command on a managed machine through the
 // bastion, and check whether the bastion can open a shell on it at all.
 func RegisterExecTools(r *reg.Registry, cfg config.Config, mem approvalMemory) {
@@ -132,15 +160,6 @@ func RegisterExecTools(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 		// difference between a session that paid for a token and a
 		// handshake and one that did not.
 		res.Reused = jms.OptBool(k.Reused())
-		// A session that went through the terminal instead of a connection
-		// token paid about ten seconds for it. The reason belongs in the
-		// answer: the fast path being unavailable is the operator's to fix,
-		// and silently paying the slow price hides it.
-		if reason := k.FallbackReason(); reason != "" {
-			res.Warning = jms.Opt(fmt.Sprintf(
-				"the connection-token backend was unavailable, so this session went through the koko "+
-					"terminal instead, which costs about ten seconds more to open: %s", reason))
-		}
 		// -1 means the trailing marker never came back, i.e. the command killed
 		// the session (a bare `exit`), or its output was not parsable. Say so
 		// rather than letting the caller read -1 as a real status.
@@ -158,15 +177,12 @@ func RegisterExecTools(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 			}
 			if truncated {
 				res.Truncated = jms.OptBool(true)
-				res.Warning = jms.Opt("output was longer than the terminal window, so the top " +
-					"is missing. Narrow the result (pipe through head/tail/grep) or re-run " +
-					"with full=true, before drawing conclusions from it.")
 			}
 		}
-		if code < 0 {
-			res.Warning = jms.Opt("exit code unavailable (-1): the command most likely " +
-				"terminated the shell (bare `exit`) or produced output the terminal " +
-				"parser could not recover. Wrap it in a subshell, e.g. `sh -c '...'`.")
+		// One warning field, several things may be wrong at once: keep them
+		// all rather than letting the last one overwrite the earlier ones.
+		if warnings := commandWarnings(k.FallbackReason(), truncated, code); len(warnings) > 0 {
+			res.Warning = jms.Opt(strings.Join(warnings, "; "))
 		}
 		return render.Text(res)
 	})

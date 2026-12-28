@@ -2801,9 +2801,7 @@
             "type": "string"
           },
           "bytes": {
-            "type": "integer",
-            "minimum": -2147483648,
-            "maximum": 2147483647
+            "type": "integer"
           },
           "chunks": {
             "type": [

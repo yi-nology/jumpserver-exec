@@ -2,9 +2,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"net/url"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -35,28 +33,20 @@ func RegisterInventoryTools(r *reg.Registry, c *jmsapi.Client) {
 			"connectivity=ok keeps the assets the bastion last reached, which is the useful shortlist before a " +
 			"sweep (the state is only as fresh as the last check — jmsx_reachable tests one for real).",
 		OutputSchema: render.Schema[render.ListOf[jms.AssetSummary]]()}, func(ctx context.Context, _ *mcp.CallToolRequest, args invArgs) (*mcp.CallToolResult, any, error) {
-		var raw json.RawMessage
-		if err := c.GetQuery(ctx, jmsapi.ResAssets, url.Values{"page_size": {"500"}}, &raw); err != nil {
-			return render.Failf("%v", err)
-		}
-		rows, err := jmsapi.List(raw)
+		// Walk every page instead of asking for one page_size=500: a clamped
+		// MAX_PAGE_SIZE or a fleet larger than one page used to be silently
+		// truncated. The server's own count comes back too, so the answer can
+		// say when the walk saw only a window of the collection.
+		rows, serverTotal, err := c.ListCounted(ctx, jmsapi.ResAssets, nil)
 		if err != nil {
 			return render.Failf("%v", err)
 		}
-		// decode first, filter → map → sort after: the envelope's three
-		// counting fields come from render.ListSpec, so this list answers
-		// "how many matched" the SAME way the management plane's
-		// jms_assets_list does — the two tools are one list seen from two
-		// sides, and this side used to report total as the UNFILTERED row
-		// count and truncated=true whenever a filter removed anything.
-		decoded := make([]map[string]any, 0, len(rows))
-		for _, r := range rows {
-			var a map[string]any
-			if json.Unmarshal(r, &a) == nil {
-				decoded = append(decoded, a)
-			}
-		}
-		return render.Text(render.ListSpec[map[string]any, jms.AssetSummary]{
+		// filter → map → sort after: the envelope's three counting fields come
+		// from render.ListSpec, so this list answers "how many matched" the
+		// SAME way the management plane's jms_assets_list does — the two tools
+		// are one list seen from two sides.
+		decoded := rows
+		out := render.ListSpec[map[string]any, jms.AssetSummary]{
 			Rows: decoded,
 			Keep: func(a map[string]any) bool {
 				if args.Platform != "" &&
@@ -84,8 +74,14 @@ func RegisterInventoryTools(r *reg.Registry, c *jmsapi.Client) {
 			Less: func(x, y jms.AssetSummary) bool {
 				return x.GetAddress() < y.GetAddress()
 			},
-			// No limit argument: the endpoint's page (page_size=500) is the
-			// only cap, so Max<=0 — nothing here truncates on its own.
-		}.Build())
+			// No limit argument: the local pipeline does not cap, so Max<=0 —
+			// truncation comes from the server/walk below.
+		}.Build()
+		if serverTotal > len(decoded) {
+			out.Truncated = true
+			out.Note = fmt.Sprintf("the bastion reports %d asset(s) but only %d could be read, "+
+				"so this list is a window of the collection, not all of it", serverTotal, len(decoded))
+		}
+		return render.Text(out)
 	})
 }

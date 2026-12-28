@@ -161,12 +161,30 @@ func recordPooled(d time.Duration, tag string) {
 	pooledCost.add(d.Seconds(), tag)
 }
 
-// recordCommand notes how long one command took.
-func recordCommand(d time.Duration) {
+// recordCommand notes how long one command took on the backend that
+// actually ran it.
+//
+// The tag matters: a plan for backend=tui reads commandCost's TUI samples,
+// and recording every command under tagToken left the TUI median with no
+// samples at all (#68).
+func recordCommand(d time.Duration, tag string) {
 	if d <= 0 {
 		return
 	}
-	commandCost.add(d.Seconds(), tagToken)
+	if tag == "" {
+		tag = tagToken
+	}
+	commandCost.add(d.Seconds(), tag)
+}
+
+// backendCostTag classifies a session's commands by the backend that ran
+// them. A degraded token session reports the terminal's Name(), so its
+// commands are priced as TUI commands.
+func backendCostTag(b Backend) string {
+	if b != nil && b.Name() == tuiBackendName {
+		return tagTUI
+	}
+	return tagToken
 }
 
 // Cost is what a session costs, as far as it has been measured.

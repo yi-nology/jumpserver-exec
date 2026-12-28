@@ -477,8 +477,12 @@ func (k *Koko) Describe() string {
 	return "jumpserver koko (bastion), recorded"
 }
 
+// tuiBackendName is the short name the TUI backend reports, and the one
+// backendCostTag uses to classify a command's measured cost.
+const tuiBackendName = "koko TUI"
+
 // Name is the short form of the same fact.
-func (k *Koko) Name() string { return "koko TUI" }
+func (k *Koko) Name() string { return tuiBackendName }
 
 // Identity is who the session was authorised as on the bastion side.
 //
