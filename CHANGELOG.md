@@ -6,10 +6,27 @@
 ## [Unreleased]
 
 ### 变更
+- `RelayResult.bytes` 由 int32 拓宽为 int64（`idl/transfer.thrift`、模型与 openapi 重生成）——`>=2GiB` 文件不再溢出为负数（#64）。
+- SSH 连接 koko 端口不再无条件 `InsecureIgnoreHostKey`：新增 `JMS_KOKO_HOST_KEY`（SHA256 指纹）/ `JMS_KOKO_KNOWN_HOSTS`，并保留显式 opt-in `JMS_KOKO_INSECURE_HOST_KEY=1`；**默认拒绝**未配置主机密钥的连接（升级后需配置其一）（#66）。
 
 ### 新增
 
 ### 修复
+- 后台任务路径限制为受管 `/tmp/jmsx-bg-*` 前缀，拒绝空路径、控制字符、`..` 与任意路径（`cleanup=true` 不再可删目标机任意文件）（#53）。
+- `jmsx_bg_cancel` 的 pid 守卫拒绝空值/非数字/`0*`/`1`，防 `kill -TERM -0/-1` 误杀当前会话进程组（#54）。
+- 只读模式下 `jmsx_get_file` / `jmsx_get_dir` 的 `local_path` 落盘一律拒绝；覆写本机路径需 `confirm=true`（#55）。
+- 工具层与 koko TUI 选择器统一拒绝空 asset/account 与控制字符（终端输入注入 / TUI-only 模式误连首台）（#56）。
+- `PutDir` / `GetDir` 远端目录路径走 `safeRemotePath`；manifest 校验改用 `baseName`，相对路径不再必然失败（#57）。
+- TUI 后端命令捕获改用随机不可预测临时路径 `/tmp/.jmsx-out-<32hex>` 并以 `umask 077` 创建（#58）。
+- `runBinary` 改用并发安全缓冲、`timeout<=0` 不再立即超时、重连与 openTUI fallback 透传调用方 ctx（#59）。
+- `effectiveTimeout`（exec_multi / collect_multi）加 600s 上限钳制，超大 timeout 不再使 duration 溢出（#60）。
+- `jmsx_put_file` 的参数校验（asset/account、mode、本地文件、base64）全部前移到建立会话与覆写之前（#61）。
+- `jmsx_inventory` 改走网关 `ListCounted` 全量分页；服务端 count 大于实读条数时置 `truncated=true` 并说明缺失窗口（#62）。
+- 显式 account 分支拒绝 `!Active` 停用账号（#63）。
+- `jmsx_exec` 的 fallback / truncated / exit_code 警告合并保留不再互相覆盖；`SizeOf` / `SHA256Prefix` 校验退出码与输出格式，缺 `sha256sum` 时报「未校验」而非「文件损坏」（#64 #65）。
+- `runSweep` 响应 ctx 取消；`jmsx_collect_multi` 跳过空资产名；`Pool.Close()` 停掉 reaper 协程；doctor 复用已构造 API 客户端并透传 ctx（#67）。
+- `recordCommand` 按实际后端起标签（`MeasuredCost("tui")` 不再恒空）；`tokenBackend.Reused()` 在重连/降级后返回 false（#68）。
+- `release.yml`：test job 注入 `JMS_RELEASE_TAG`，构建前断言 `main.go` 的 `Version` 常量与推送 tag 一致（#69）。
 
 ### 已知缺口
 
