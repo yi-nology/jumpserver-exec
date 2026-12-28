@@ -7,6 +7,7 @@ package handler
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -25,6 +26,25 @@ import (
 // The background tools: start a long-running command detached from the
 // session (it survives the bastion closing the connection), and check
 // whether it has finished.
+
+// bgManagedPathPattern is the only shape of output path the background tools
+// accept. cleanup=true derives rm -f targets from the path, so a caller-chosen
+// path outside this prefix would let a poll delete (or a start overwrite) any
+// file on the asset. The default path is /tmp/jmsx-bg-<UnixNano>.log.
+var bgManagedPathPattern = regexp.MustCompile("^/tmp/jmsx-bg-[A-Za-z0-9._-]+$")
+
+// validateBgPath enforces the managed-prefix boundary and the safeRemotePath
+// rules (no newline, no "..") for every background-tool path.
+func validateBgPath(path string) (string, error) {
+	p := strings.TrimSpace(path)
+	if p == "" {
+		return "", fmt.Errorf("path is required")
+	}
+	if strings.ContainsAny(p, "\r\n\x00") || strings.Contains(p, "..") || !bgManagedPathPattern.MatchString(p) {
+		return "", fmt.Errorf("path must be a jmsx-managed background output path under /tmp/jmsx-bg-* (got %q)", path)
+	}
+	return p, nil
+}
 
 func registerBgStartTool(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 
@@ -46,6 +66,13 @@ func registerBgStartTool(r *reg.Registry, cfg config.Config, mem approvalMemory)
 		if strings.TrimSpace(args.Command) == "" {
 			return render.Failf("command is required")
 		}
+		path, err := validateBgPath(args.Path)
+		if args.Path == "" {
+			path, err = validateBgPath(defaultBgOutputPath())
+		}
+		if err != nil {
+			return render.Failf("%v", err)
+		}
 		cmdClass := risk.Classify(args.Command)
 		res := &jmsexec.BgStartResult{
 			Asset:   jms.Opt(args.Asset),
@@ -55,10 +82,6 @@ func registerBgStartTool(r *reg.Registry, cfg config.Config, mem approvalMemory)
 		if !would {
 			render.FillRefusal(res, riskClass, blocked)
 			return render.Text(res)
-		}
-		path := strings.TrimSpace(args.Path)
-		if path == "" {
-			path = defaultBgOutputPath()
 		}
 		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, 120*time.Second)
 		if err != nil {
@@ -367,9 +390,6 @@ func registerBgCheckTool(r *reg.Registry, cfg config.Config) {
 			"this check remove them once it reports a finished state — a finished check without cleanup answers with a note " +
 			"saying the files are still there.",
 		OutputSchema: render.Schema[jmsexec.BgCheckResult]()}, func(ctx context.Context, _ *mcp.CallToolRequest, args bgCheckArgs) (*mcp.CallToolResult, any, error) {
-		if strings.TrimSpace(args.Path) == "" {
-			return render.Failf("path is required")
-		}
 		// cleanup 在机器上删文件，是写不是读：没带 confirm 就拒——拒在开
 		// 会话之前（零副作用），带 risk/blocked，与命令工具的拒绝同词汇。
 		// 这是 verifier 抓的洞：cleanup 曾被当成 read 放行（只读模式
@@ -384,13 +404,17 @@ func registerBgCheckTool(r *reg.Registry, cfg config.Config) {
 				"set confirm=true to remove the finished job's output and exit marker (cleanup=true writes on the machine)")
 			return render.Text(res)
 		}
+		path, err := validateBgPath(args.Path)
+		if err != nil {
+			return render.Failf("%v", err)
+		}
 		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, 120*time.Second)
 		if err != nil {
 			return fail(err)
 		}
 		defer s.Close()
 
-		out, _, _, err := s.Run(bgCheckCommand(args.Path, args.Cleanup, cfg.Koko.BgTTL), 60*time.Second)
+		out, _, _, err := s.Run(bgCheckCommand(path, args.Cleanup, cfg.Koko.BgTTL), 60*time.Second)
 		if err != nil {
 			return fail(err)
 		}
@@ -506,7 +530,7 @@ func bgCancelCommand(path string) string {
 	return fmt.Sprintf("if [ -f %s ]; then echo ALREADY rc=$(cat %s); "+
 		"elif [ ! -f %s ]; then echo NOMARK; "+
 		"else pid=$(cat %s); "+
-		"case $pid in ''|*[!0-9]*) echo NOMARK ;; "+
+		"case $pid in ''|*[!0-9]*|0*|1) echo NOMARK ;; "+
 		"*) kill -TERM \"-$pid\" 2>/dev/null; i=0; "+
 		"while kill -0 \"$pid\" 2>/dev/null && [ $i -lt 25 ]; do sleep 0.2; i=$((i+1)); done; "+
 		"if kill -0 \"$pid\" 2>/dev/null; then echo STILLRUNNING; "+
@@ -555,8 +579,9 @@ func registerBgCancelTool(r *reg.Registry, cfg config.Config) {
 			"Always requires confirm=true. If the job already finished, nothing is touched and its exit code is " +
 			"reported; if it was started before pid markers existed, it cannot be cancelled.",
 		OutputSchema: render.Schema[jmsexec.BgCancelResult]()}, func(ctx context.Context, _ *mcp.CallToolRequest, args bgCancelArgs) (*mcp.CallToolResult, any, error) {
-		if strings.TrimSpace(args.Path) == "" {
-			return render.Failf("path is required")
+		path, err := validateBgPath(args.Path)
+		if err != nil {
+			return render.Failf("%v", err)
 		}
 		// 杀进程组是机器上的写：没带 confirm 就拒——拒在开会话之前（零副作用），
 		// 与 bg_check cleanup 分支同一拒答模式（risk/blocked，与命令工具的
@@ -577,7 +602,7 @@ func registerBgCancelTool(r *reg.Registry, cfg config.Config) {
 		}
 		defer s.Close()
 
-		out, _, _, err := s.Run(bgCancelCommand(args.Path), 60*time.Second)
+		out, _, _, err := s.Run(bgCancelCommand(path), 60*time.Second)
 		if err != nil {
 			return fail(err)
 		}

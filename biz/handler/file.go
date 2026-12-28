@@ -320,7 +320,8 @@ func registerGetDirTool(r *reg.Registry, cfg config.Config) {
 		Asset      string `json:"asset" jsonschema:"asset name or address"`
 		Account    string `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
 		RemotePath string `json:"remote_path" jsonschema:"directory on the asset to download"`
-		LocalPath  string `json:"local_path" jsonschema:"destination directory on this machine; created if missing"`
+		LocalPath  string `json:"local_path" jsonschema:"destination directory on this machine; created if missing. Requires confirm=true and is refused in read-only mode"`
+		Confirm    bool   `json:"confirm,omitempty" jsonschema:"must be true: this writes files on this machine"`
 		Timeout    int    `json:"timeout,omitempty" jsonschema:"seconds per internal step (default 300); the stream deadline is scaled up from this by the remote tree's du -sk size"`
 	}
 
@@ -343,6 +344,9 @@ func registerGetDirTool(r *reg.Registry, cfg config.Config) {
 		}
 		if strings.TrimSpace(args.LocalPath) == "" {
 			return render.Failf("local_path is required")
+		}
+		if err := checkLocalDownload(cfg.ReadOnly, args.LocalPath, args.Confirm, "jmsx_get_dir"); err != nil {
+			return render.Failf("%v", err)
 		}
 		timeout := commandTimeout(args.Timeout, 300)
 
@@ -380,13 +384,32 @@ func registerGetDirTool(r *reg.Registry, cfg config.Config) {
 
 }
 
+// checkLocalDownload guards the local side of the download tools. A download
+// that only returns content to the caller writes nothing here; one that names
+// local_path writes files on THIS machine and therefore needs explicit
+// confirmation, and read-only mode refuses it outright (a prompt-injected
+// remote file must not be able to overwrite ~/.zshrc or an authorized_keys).
+func checkLocalDownload(readOnly bool, localPath string, confirm bool, tool string) error {
+	if strings.TrimSpace(localPath) == "" {
+		return nil
+	}
+	if readOnly {
+		return fmt.Errorf("read-only mode: %s may not write local_path on this machine", tool)
+	}
+	if !confirm {
+		return fmt.Errorf("local_path writes a file on this machine; set confirm=true to allow %s to write it", tool)
+	}
+	return nil
+}
+
 func registerGetFileTool(r *reg.Registry, cfg config.Config) {
 
 	type getArgs struct {
 		Asset      string `json:"asset" jsonschema:"asset name or address"`
 		Account    string `json:"account,omitempty" jsonschema:"account to log in as on the asset: username or display name (the connection-token path also accepts the UUID). Omit to let the bastion choose: it prefers an active, non-privileged account, and the newer koko UI refuses to pick when the asset has several accounts -- pass this to choose one"`
 		RemotePath string `json:"remote_path" jsonschema:"file on the asset to read"`
-		LocalPath  string `json:"local_path,omitempty" jsonschema:"write the content to this local path"`
+		LocalPath  string `json:"local_path,omitempty" jsonschema:"write the content to this local path on THIS machine; requires confirm=true and is refused in read-only mode"`
+		Confirm    bool   `json:"confirm,omitempty" jsonschema:"must be true when local_path is set: this writes (overwrites) a file on this machine"`
 		Offset     int64  `json:"offset,omitempty" jsonschema:"byte offset in the file to start reading from (default 0)"`
 		Length     int64  `json:"length,omitempty" jsonschema:"how many bytes to read from that offset; 0 (the default) means to the end of the file"`
 		Timeout    int    `json:"timeout,omitempty" jsonschema:"seconds (default 60)"`
@@ -404,6 +427,9 @@ func registerGetFileTool(r *reg.Registry, cfg config.Config) {
 		OutputSchema: render.Schema[jmsexec.GetFileResult]()}, func(ctx context.Context, _ *mcp.CallToolRequest, args getArgs) (*mcp.CallToolResult, any, error) {
 		if strings.TrimSpace(args.RemotePath) == "" {
 			return render.Failf("remote_path is required")
+		}
+		if err := checkLocalDownload(cfg.ReadOnly, args.LocalPath, args.Confirm, "jmsx_get_file"); err != nil {
+			return render.Failf("%v", err)
 		}
 		timeout := commandTimeout(args.Timeout, 60)
 		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, timeout+120*time.Second)

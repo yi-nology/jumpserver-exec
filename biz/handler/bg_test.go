@@ -372,7 +372,7 @@ while [ ! -s %s ] && [ $i -lt 100 ]; do sleep 0.05; i=$((i+1)); done
 // NOMARK like a missing marker.
 func TestBgCancelCommandRejectsEmptyOrGarbagePid(t *testing.T) {
 	line := bgCancelCommand("/tmp/x.log")
-	if !strings.Contains(line, `case $pid in ''|*[!0-9]*) echo NOMARK`) {
+	if !strings.Contains(line, `case $pid in ''|*[!0-9]*|0*|1) echo NOMARK`) {
 		t.Fatalf("cancel line does not validate the pid: %s", line)
 	}
 	// Every use of $pid sits INSIDE the numeric arm of the case statement.
