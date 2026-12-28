@@ -175,38 +175,38 @@ func TestRunWithoutATimeoutDoesNotFailAsBusy(t *testing.T) {
 // goroutines and read by runBinary; reading them during/after a timeout must
 // stay safe, and the buffer type has to expose the snapshot the caller needs.
 func TestMergedBuffersAreConcurrencySafe(t *testing.T) {
+	// Both writers stop at a fixed budget: an unbounded writer loop grows the
+	// buffer while the reader copies it on every String() — that is O(n^2) and
+	// exceeded the 10-minute test timeout on CI (PR #74 run 52301197418).
+	const perWriter = 2000
 	var stdout, stderr mergedBuffer
+	started := make(chan struct{}, 2)
 	var wg sync.WaitGroup
-	stop := make(chan struct{})
 	wg.Add(2)
-	go func() {
+	write := func(m *mergedBuffer, s string) {
 		defer wg.Done()
-		for {
-			select {
-			case <-stop:
-				return
-			default:
-				_, _ = stdout.Write([]byte("out"))
+		for i := 0; i < perWriter; i++ {
+			_, _ = m.Write([]byte(s))
+			if i == 0 {
+				started <- struct{}{}
 			}
 		}
-	}()
-	go func() {
-		defer wg.Done()
-		for {
-			select {
-			case <-stop:
-				return
-			default:
-				_, _ = stderr.Write([]byte("err"))
-			}
-		}
-	}()
-	for i := 0; i < 1000; i++ {
+	}
+	go write(&stdout, "out")
+	go write(&stderr, "err")
+	// Start reading only after both writers have written once, so the reads
+	// below overlap the writers' remaining writes (the race this test exists
+	// to catch is a read concurrent with a write).
+	<-started
+	<-started
+	for i := 0; i < 100; i++ {
 		_ = stdout.Len()
 		_ = stdout.String()
 		_ = len(stdout.Bytes())
 		_ = stderr.String()
 	}
-	close(stop)
 	wg.Wait()
+	if got, want := stdout.Len()+stderr.Len(), 3*2*perWriter; got != want {
+		t.Errorf("collected %d bytes, want %d: a concurrent write was lost", got, want)
+	}
 }
