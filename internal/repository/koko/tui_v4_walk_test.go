@@ -47,7 +47,7 @@ func v4Script(name, username, address string) func(ssh.Channel, *kokoFeed) error
 
 func TestV4WalkReportsTheBannerAccount(t *testing.T) {
 	f := newFakeKokoKeepEmpty(t, v4Script("opsuser", "opsuser", "10.60.226.43"))
-	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t)}
+	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t), InsecureHostKey: true}
 	k, err := OpenTUI(context.Background(), cfg, "k3s-arm-43", "", 10*time.Second)
 	if err != nil {
 		t.Fatalf("the v4 walk failed: %v", err)
@@ -61,7 +61,7 @@ func TestV4WalkReportsTheBannerAccount(t *testing.T) {
 
 func TestV4WalkRefusesAnotherAccount(t *testing.T) {
 	f := newFakeKokoKeepEmpty(t, v4Script("opsuser", "opsuser", "10.60.226.43"))
-	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t)}
+	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t), InsecureHostKey: true}
 	_, err := OpenTUI(context.Background(), cfg, "k3s-arm-43", "root", 10*time.Second)
 	if err == nil {
 		t.Fatal("a session opened as opsuser was accepted for the requested account root")

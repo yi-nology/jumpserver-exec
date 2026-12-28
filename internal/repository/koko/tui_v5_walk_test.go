@@ -286,7 +286,7 @@ func v5Script(address string) func(ssh.Channel, *kokoFeed) error {
 
 func TestV5WalkSendsTheExpectedKeystrokes(t *testing.T) {
 	f := newFakeKoko(t, v5Script("10.60.226.43"))
-	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t)}
+	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t), InsecureHostKey: true}
 	k, err := OpenTUI(context.Background(), cfg, "k3s-arm-43", "", 10*time.Second)
 	if err != nil {
 		t.Fatalf("the v5 walk failed: %v", err)
@@ -303,7 +303,7 @@ func TestV5WalkSendsTheExpectedKeystrokes(t *testing.T) {
 
 func TestV5WalkRefusesTheWrongAddress(t *testing.T) {
 	f := newFakeKoko(t, v5Script("10.60.226.44"))
-	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t)}
+	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t), InsecureHostKey: true}
 	if _, err := OpenTUI(context.Background(), cfg, "k3s-arm-43", "", 10*time.Second); err == nil {
 		t.Fatal("a session whose banner names a different address was accepted")
 	} else if !strings.Contains(err.Error(), "10.60.226.43") {
@@ -339,7 +339,7 @@ func TestV5WalkWaitsForTheReadPrompts(t *testing.T) {
 		in.drain()
 		return nil
 	})
-	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t)}
+	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t), InsecureHostKey: true}
 	k, err := OpenTUI(context.Background(), cfg, "k3s-arm-43", "", 10*time.Second)
 	if err != nil {
 		t.Fatalf("the v5 walk with delayed prompts failed: %v", err)
@@ -368,7 +368,7 @@ func TestV5WalkRefusesAnAmbiguousSearch(t *testing.T) {
 		in.drain()
 		return nil
 	})
-	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t)}
+	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t), InsecureHostKey: true}
 	_, err := OpenTUI(context.Background(), cfg, "k3s-arm", "", 8*time.Second)
 	if err == nil {
 		t.Fatal("an ambiguous search was accepted")
@@ -390,7 +390,7 @@ func TestV5WalkDoesNotRetryAfterAShellAppears(t *testing.T) {
 		in.drain()
 		return nil
 	})
-	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t)}
+	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t), InsecureHostKey: true}
 	if _, err := OpenTUI(context.Background(), cfg, "k3s-arm-43", "", 8*time.Second); err == nil {
 		t.Fatal("the walk accepted a shell without a table")
 	}
@@ -415,7 +415,7 @@ func TestV5WalkStopsAtTheDeadline(t *testing.T) {
 		in.drain()
 		return nil
 	})
-	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t)}
+	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t), InsecureHostKey: true}
 	if _, err := OpenTUI(context.Background(), cfg, "k3s-arm-43", "", 2*time.Second); err == nil {
 		t.Fatal("the walk succeeded without a table")
 	}
@@ -447,7 +447,7 @@ func TestV5WalkRefusesAnUnnamedAccountChoice(t *testing.T) {
 		in.drain()
 		return nil
 	})
-	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t)}
+	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t), InsecureHostKey: true}
 	_, err := OpenTUI(context.Background(), cfg, "k3s-arm-43", "", 8*time.Second)
 	if err == nil {
 		t.Fatal("an unnamed choice among several accounts was accepted")
@@ -482,7 +482,7 @@ func TestV5WalkSelectsTheNamedAccount(t *testing.T) {
 		in.drain()
 		return nil
 	})
-	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t)}
+	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t), InsecureHostKey: true}
 	k, err := OpenTUI(context.Background(), cfg, "k3s-arm-43", "dba", 8*time.Second)
 	if err != nil {
 		t.Fatalf("the named-account walk failed: %v", err)
@@ -530,7 +530,7 @@ func TestV5WalkIgnoresCommentBanners(t *testing.T) {
 		in.drain()
 		return nil
 	})
-	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t)}
+	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t), InsecureHostKey: true}
 	started := time.Now()
 	_, err := OpenTUI(context.Background(), cfg, "k3s-arm-43", "", 8*time.Second)
 	if err == nil {
@@ -562,7 +562,7 @@ func TestV5WalkReportsADirectConnectionAccount(t *testing.T) {
 		return nil
 	}
 	f := newFakeKoko(t, script)
-	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t)}
+	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t), InsecureHostKey: true}
 	k, err := OpenTUI(context.Background(), cfg, "k3s-arm-43", "", 8*time.Second)
 	if err != nil {
 		t.Fatalf("the direct-connect walk failed: %v", err)
@@ -589,7 +589,7 @@ func TestV5WalkRefusesADirectConnectionAsAnotherAccount(t *testing.T) {
 		in.drain()
 		return nil
 	})
-	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t)}
+	cfg := Config{Host: "127.0.0.1", Port: f.port(), User: "zhangyi01", KeyPath: writeTestKey(t), InsecureHostKey: true}
 	if _, err := OpenTUI(context.Background(), cfg, "k3s-arm-43", "ops", 8*time.Second); err == nil {
 		t.Fatal("a connection opened as root was accepted for the requested account ops")
 	} else if !strings.Contains(err.Error(), "not the requested account") {
