@@ -6,10 +6,17 @@
 ## [Unreleased]
 
 ### 变更
-- `RelayResult.bytes` 由 int32 拓宽为 int64（`idl/transfer.thrift`、模型与 openapi 重生成）——`>=2GiB` 文件不再溢出为负数（#64）。
-- SSH 连接 koko 端口不再无条件 `InsecureIgnoreHostKey`：新增 `JMS_KOKO_HOST_KEY`（SHA256 指纹）/ `JMS_KOKO_KNOWN_HOSTS`，并保留显式 opt-in `JMS_KOKO_INSECURE_HOST_KEY=1`；**默认拒绝**未配置主机密钥的连接（升级后需配置其一）（#66）。
 
 ### 新增
+
+### 修复
+
+### 已知缺口
+
+## [0.28.1] - 2026-12-28
+### 变更
+- `RelayResult.bytes` 由 int32 拓宽为 int64（`idl/transfer.thrift`、模型与 openapi 重生成）——`>=2GiB` 文件不再溢出为负数（#64）。
+- SSH 连接 koko 端口不再无条件 `InsecureIgnoreHostKey`：新增 `JMS_KOKO_HOST_KEY`（SHA256 指纹）/ `JMS_KOKO_KNOWN_HOSTS`，并保留显式 opt-in `JMS_KOKO_INSECURE_HOST_KEY=1`；**默认拒绝**未配置主机密钥的连接（升级后需配置其一）（#66）。
 
 ### 修复
 - 后台任务路径限制为受管 `/tmp/jmsx-bg-*` 前缀，拒绝空路径、控制字符、`..` 与任意路径（`cleanup=true` 不再可删目标机任意文件）（#53）。
@@ -27,9 +34,6 @@
 - `runSweep` 响应 ctx 取消；`jmsx_collect_multi` 跳过空资产名；`Pool.Close()` 停掉 reaper 协程；doctor 复用已构造 API 客户端并透传 ctx（#67）。
 - `recordCommand` 按实际后端起标签（`MeasuredCost("tui")` 不再恒空）；`tokenBackend.Reused()` 在重连/降级后返回 false（#68）。
 - `release.yml`：test job 注入 `JMS_RELEASE_TAG`，构建前断言 `main.go` 的 `Version` 常量与推送 tag 一致（#69）。
-
-### 已知缺口
-
 ## [0.28.0] - 2026-12-26
 ### 变更
 - **发布不再是 Python 脚本**：`script/publish-mcp.py` 与它的测试（`script/test_publish_mcp.py`）移除，
