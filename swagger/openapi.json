@@ -393,7 +393,11 @@
           },
           "local_path": {
             "type": "string",
-            "description": "destination directory on this machine; created if missing"
+            "description": "destination directory on this machine; created if missing. Requires confirm=true and is refused in read-only mode"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "must be true: this writes files on this machine"
           },
           "timeout": {
             "type": "integer",
@@ -424,7 +428,11 @@
           },
           "local_path": {
             "type": "string",
-            "description": "write the content to this local path"
+            "description": "write the content to this local path on THIS machine; requires confirm=true and is refused in read-only mode"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "must be true when local_path is set: this writes (overwrites) a file on this machine"
           },
           "offset": {
             "type": "integer",
