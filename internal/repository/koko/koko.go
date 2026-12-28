@@ -150,6 +150,16 @@ type Config struct {
 	User    string // JumpServer user (has an SSHKey registered)
 	KeyPath string // private key path
 
+	// Host-key verification for the SSH connection to koko.
+	//
+	// KnownHostsPath names an OpenSSH known_hosts file; HostKeyFingerprint
+	// pins one key by its SHA256 fingerprint (ssh.FingerprintSHA256, e.g.
+	// "SHA256:..."). If neither is set the connection is REFUSED unless
+	// InsecureHostKey is explicitly true (JMS_KOKO_INSECURE_HOST_KEY).
+	KnownHostsPath     string
+	HostKeyFingerprint string
+	InsecureHostKey    bool
+
 	// Backend selects how a session is opened: "auto" (the connection token
 	// first, the TUI as a fallback), "token" or "tui". Empty means auto.
 	Backend string
@@ -334,6 +344,12 @@ func OpenTUI(ctx context.Context, cfg Config, asset, account string, timeout tim
 		return nil, fmt.Errorf("the koko terminal backend needs JMS_BASTION_HOST " +
 			"(the host running koko, usually the same host as JUMPSERVER_URL); it is not set")
 	}
+	// Host-key verification comes first: an unconfigured (or invalid)
+	// host key policy must refuse before any key is loaded or dialled.
+	hostKey, err := hostKeyCallback(cfg)
+	if err != nil {
+		return nil, err
+	}
 	// The key is read and parsed by the shared SSH primitive. It is the same
 	// code that answers "what type is this key" -- and a wrong-type key
 	// looks exactly like a permission problem, so having one place that
@@ -346,7 +362,7 @@ func OpenTUI(ctx context.Context, cfg Config, asset, account string, timeout tim
 	cc := &ssh.ClientConfig{
 		User:            cfg.User,
 		Auth:            []ssh.AuthMethod{ssh.PublicKeys(signer)},
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+		HostKeyCallback: hostKey,
 	}
 
 	// The connect and the handshake are bounded separately: a port that

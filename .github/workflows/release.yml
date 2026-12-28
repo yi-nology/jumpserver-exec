@@ -19,6 +19,10 @@ jobs:
     name: Test before release
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # 发版 tag 上必须让版本守卫真跑：main.go 的 Version 常量必须等于
+      # 当前 tag（去掉 v 前缀），忘了抬版本 ⇒ 这里当场红。
+      JMS_RELEASE_TAG: ${{ github.ref_name }}
     steps:
       # ⚠️ fetch-depth: 0 —— 发布要拿到完整的 tag 历史（算上一个版本、
       #   拼变更清单）。浅克隆拿不到，release 会少东西。
@@ -69,6 +73,19 @@ jobs:
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
           go-version-file: go.mod
+
+      - name: Verify the version matches the release tag
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(sed -n 's/^const Version = "\(.*\)"$/\1/p' main.go)"
+          if [ -z "$version" ]; then
+            echo "::error::could not read const Version from main.go" >&2
+            exit 1
+          fi
+          if [ "$version" != "$tag" ]; then
+            echo "::error::main.go Version is \"$version\" but the release tag is \"$GITHUB_REF_NAME\"" >&2
+            exit 1
+          fi
 
       - name: Build
         env:

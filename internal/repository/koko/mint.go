@@ -522,22 +522,24 @@ func tokenUsername(id string) string {
 
 // dialKoko logs into koko with the token.
 //
-// The host key is accepted unauthenticated, which deserves an honest note:
-// koko presents a host key this tool has no way to pin — there is no
-// known_hosts contract for a bastion reached with a one-shot token, and the
-// token itself is what authenticates the session. The trade-off is that an
-// on-path attacker could impersonate koko and read or alter the session;
-// what they cannot do is reuse it, because the token is single-use and
-// MFA-bounded. The TUI path takes the same host key on the same host.
+// The host key is verified by hostKeyCallback(cfg): a configured SHA256
+// fingerprint (JMS_KOKO_HOST_KEY) or known_hosts file
+// (JMS_KOKO_KNOWN_HOSTS) pins it, and without either the connection is
+// REFUSED unless JMS_KOKO_INSECURE_HOST_KEY explicitly opts out (#66).
+// The TUI path verifies the same host key on the same host.
 //
 // see sshx.Dial, where the reason the handshake needs its own bound is
 // spelled out (it lives in oekit/network/sshx now).
 func dialKoko(ctx context.Context, cfg Config, tok connectionToken, timeout time.Duration) (*ssh.Client, error) {
+	hostKey, err := hostKeyCallback(cfg)
+	if err != nil {
+		return nil, err
+	}
 	addr := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
 	cc := &ssh.ClientConfig{
 		User:            tokenUsername(tok.ID),
 		Auth:            []ssh.AuthMethod{ssh.Password(tok.Value)},
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+		HostKeyCallback: hostKey,
 	}
 	client, err := dialWithHandshakeRetry(ctx, addr, cc, timeout, cfg)
 	if err != nil {

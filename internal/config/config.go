@@ -144,6 +144,14 @@ type settings struct {
 	KokoUser    string `yaml:"koko_user" env:"JMS_KOKO_USER"`
 	KokoKey     string `yaml:"koko_key" env:"JMS_KOKO_KEY" default:"~/.ssh/id_rsa"`
 
+	// Host-key verification for the SSH connections to koko. Configure
+	// either a known_hosts file or a pinned SHA256 fingerprint; without
+	// either the connection is refused unless the insecure opt-in is
+	// explicitly enabled.
+	KokoKnownHosts      string `yaml:"koko_known_hosts" env:"JMS_KOKO_KNOWN_HOSTS"`
+	KokoHostKey         string `yaml:"koko_host_key" env:"JMS_KOKO_HOST_KEY"`
+	KokoInsecureHostKey bool   `yaml:"koko_insecure_host_key" env:"JMS_KOKO_INSECURE_HOST_KEY" default:"false"`
+
 	// Backend selects how a session is opened: the connection token, the
 	// koko terminal, or "auto" (the token first, the terminal as a
 	// fallback). The options tag makes an unknown value an error rather
@@ -330,15 +338,22 @@ func Load() (Config, error) {
 	if otp != "" {
 		cfg.API.OTP = otp
 	}
+	knownHosts := ""
+	if p := strings.TrimSpace(s.KokoKnownHosts); p != "" {
+		knownHosts = fspath.ExpandHome(p)
+	}
 	cfg.Koko = koko.Config{
-		Host:             strings.TrimSpace(s.BastionHost),
-		Port:             s.KokoPort,
-		User:             strings.TrimSpace(s.KokoUser),
-		KeyPath:          fspath.ExpandHome(s.KokoKey),
-		Backend:          s.Backend,
-		HandshakeTimeout: s.HandshakeTimeout,
-		DialRetries:      s.DialRetries,
-		BgTTL:            s.BgTTL,
+		Host:               strings.TrimSpace(s.BastionHost),
+		Port:               s.KokoPort,
+		User:               strings.TrimSpace(s.KokoUser),
+		KeyPath:            fspath.ExpandHome(s.KokoKey),
+		KnownHostsPath:     knownHosts,
+		HostKeyFingerprint: strings.TrimSpace(s.KokoHostKey),
+		InsecureHostKey:    s.KokoInsecureHostKey,
+		Backend:            s.Backend,
+		HandshakeTimeout:   s.HandshakeTimeout,
+		DialRetries:        s.DialRetries,
+		BgTTL:              s.BgTTL,
 	}
 	// ⚠️ The koko terminal backend is the one that needs the bastion's
 	// address and the login name; the connection-token backend talks to
