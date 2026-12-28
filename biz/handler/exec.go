@@ -51,6 +51,12 @@ func RegisterExecTools(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 		if strings.TrimSpace(args.Asset) == "" || strings.TrimSpace(args.Command) == "" {
 			return render.Failf("both asset and command are required")
 		}
+		if err := checkNoControlChars("asset", args.Asset); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.Account); err != nil {
+			return render.Failf("%v", err)
+		}
 		// The command is classified before anything else happens, so a
 		// destructive one is refused WITHOUT opening a session.
 		//
@@ -175,6 +181,12 @@ func RegisterExecTools(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 		OutputSchema: render.Schema[jmsexec.ReachableResult]()}, func(ctx context.Context, _ *mcp.CallToolRequest, args pingArgs) (*mcp.CallToolResult, any, error) {
 		if strings.TrimSpace(args.Asset) == "" {
 			return render.Failf("asset is required")
+		}
+		if err := checkAssetArg(args.Asset); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.Account); err != nil {
+			return render.Failf("%v", err)
 		}
 		res := &jmsexec.ReachableResult{Asset: args.Asset}
 		k, err := koko.Open(ctx, cfg.Koko, args.Asset, args.Account, 90*time.Second)

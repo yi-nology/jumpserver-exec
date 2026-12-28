@@ -137,6 +137,11 @@ func (s *Session) PutDir(localDir, remoteDir string, timeout time.Duration) (*Di
 	if remoteDir == "" {
 		return nil, fmt.Errorf("remote_dir is required")
 	}
+	safeDir, err := safeRemotePath(remoteDir)
+	if err != nil {
+		return nil, err
+	}
+	remoteDir = safeDir
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.backend == nil || s.closed {
@@ -229,7 +234,12 @@ func (s *Session) PutDir(localDir, remoteDir string, timeout time.Duration) (*Di
 				// manifest-* echoes the path it was handed) — joining
 				// remoteDir again made rm a no-op path and left a manifest
 				// in every uploaded tree (measured 2026-11-06 live).
-				checkCmd := "cd " + shellx.Quote(remoteDir) + " && sha256sum -c " + shellx.Quote(manifestName) + " --quiet; status=$?; rm -f " + shellx.Quote(manifestName) + "; exit $status"
+				// The cd already lands in remoteDir, so the manifest must be
+				// named by its base name: with a relative remoteDir,
+				// ls echoed "rel_dir/.jmsx-manifest-*" and passing that
+				// after cd duplicated the prefix and sha256sum -c failed.
+				baseName := path.Base(manifestName)
+				checkCmd := "cd " + shellx.Quote(remoteDir) + " && sha256sum -c " + shellx.Quote(baseName) + " --quiet; status=$?; rm -f " + shellx.Quote(baseName) + "; exit $status"
 				if _, err := runLocked(checkCmd, timeout); err != nil {
 					return nil, fmt.Errorf("arrival verification FAILED (some files do not match the manifest): %w", err)
 				}
@@ -381,6 +391,11 @@ func (s *Session) GetDir(remoteDir, localDir string, timeout time.Duration) (*Di
 	if remoteDir == "" {
 		return nil, fmt.Errorf("remote_dir is required")
 	}
+	safeDir, err := safeRemotePath(remoteDir)
+	if err != nil {
+		return nil, err
+	}
+	remoteDir = safeDir
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.backend == nil || s.closed {

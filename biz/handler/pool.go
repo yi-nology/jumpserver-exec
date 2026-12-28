@@ -97,6 +97,12 @@ func registerSessionCostTool(r *reg.Registry, cfg config.Config) {
 		Name:         "jmsx_session_cost",
 		Description:  "Report what one bastion session costs: how long opening it takes and how much a session-based tool call saves versus repeated jmsx_exec calls. Use it to price a sweep before running it: opening the session is what a fleet sweep really pays, not the commands. The answer names the backend the session was opened with, because the two cost very differently.",
 		OutputSchema: render.Schema[jmsexec.SessionCostResult]()}, func(ctx context.Context, _ *mcp.CallToolRequest, args infoArgs) (*mcp.CallToolResult, any, error) {
+		if err := checkAssetArg(args.Asset); err != nil {
+			return render.Failf("%v", err)
+		}
+		if err := checkAccountArg(args.Account); err != nil {
+			return render.Failf("%v", err)
+		}
 		s, err := koko.OpenSession(ctx, cfg.Koko, args.Asset, args.Account, 120*time.Second)
 		if err != nil {
 			return fail(err)
