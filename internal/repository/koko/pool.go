@@ -105,6 +105,13 @@ type Pool struct {
 	clk  timex.Clock
 	once sync.Once
 
+	// done is closed by Close to stop the reaper goroutine; sweepDone is
+	// closed by that goroutine when it actually returns, so Close can wait
+	// for it and tests can prove it stopped.
+	done      chan struct{}
+	sweepDone chan struct{}
+	closeOnce sync.Once
+
 	// dial opens one new connection.
 	//
 	// It is a field so that the pool's BOOKKEEPING can be tested without a
@@ -172,6 +179,7 @@ func NewPool(cfg Config, ttl time.Duration) *Pool {
 		cfg:   cfg,
 		ttl:   ttl,
 		clk:   timex.SystemClock{},
+		done:  make(chan struct{}),
 	}
 	p.dial = func(ctx context.Context, cfg Config, asset, account string, timeout time.Duration) (*pooledConn, error) {
 		return dialPooled(ctx, cfg, asset, account, timeout)
@@ -381,14 +389,41 @@ func (p *Pool) evict(c *pooledConn) {
 // because the call happens on every session open.
 func (p *Pool) sweep() {
 	p.once.Do(func() {
+		done := make(chan struct{})
+		p.mu.Lock()
+		p.sweepDone = done
+		p.mu.Unlock()
 		async.GoSafeLabeled("koko-pool-sweep", func() {
+			defer close(done)
 			ticker := p.clk.NewTicker(poolSweepInterval)
 			defer ticker.Stop()
-			for range ticker.C {
-				p.reap()
+			for {
+				select {
+				case <-p.done:
+					return
+				case <-ticker.C:
+					p.reap()
+				}
 			}
 		})
 	})
+}
+
+// Close stops the pool's idle-reaper goroutine. It is idempotent.
+//
+// Connections already open are left with the sessions using them; closing
+// them here would kill a command that is still running. Next-use callers
+// see the pool as no longer reaping.
+func (p *Pool) Close() {
+	p.closeOnce.Do(func() {
+		close(p.done)
+	})
+	p.mu.Lock()
+	done := p.sweepDone
+	p.mu.Unlock()
+	if done != nil {
+		<-done
+	}
 }
 
 // reap closes the connections nobody has used for a while.

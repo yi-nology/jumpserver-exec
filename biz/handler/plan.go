@@ -61,11 +61,16 @@ func effectiveConcurrency(want, hosts int) int {
 }
 
 // effectiveTimeout is the per-command timeout a sweep will actually use.
+//
+// It answers to the SAME ceiling commandTimeout does (maxCommandSeconds),
+// and the clamp happens while the value is still an int: the caller turns
+// this into a duration by multiplying by time.Second, and an unclamped
+// huge int would wrap there into a negative or tiny duration (#27/#60).
 func effectiveTimeout(want int) int {
 	if want <= 0 {
 		return defaultTimeoutSeconds
 	}
-	return want
+	return min(want, maxCommandSeconds)
 }
 
 // maxCommandSeconds is the ceiling every per-command timeout answers to.

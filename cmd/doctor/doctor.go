@@ -414,7 +414,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 
 	// The conclusive check: open a real session and run a command.
-	if asset := firstLinuxAsset(); asset != "" {
+	if asset := firstLinuxAsset(ctx, api); asset != "" {
 		k, err := koko.Open(ctx, cfg.Koko, asset, "", 120*time.Second)
 		if err != nil {
 			report("fail", "koko_login", fmt.Sprintf("could not open a session on %s: %v", asset, err))
@@ -525,17 +525,12 @@ func bastionCheck(host, user string, port int, backend string, tokenPathWorks bo
 	}
 }
 
-func firstLinuxAsset() string {
-	cfg, err := config.Load()
-	if err != nil {
-		return ""
-	}
-	c := cfg.APIClient()
+func firstLinuxAsset(ctx context.Context, c *jmsapi.Client) string {
 	if c == nil {
 		return ""
 	}
 	var raw json.RawMessage
-	if err := c.GetQuery(context.Background(), jmsapi.ResAssets, map[string][]string{"page_size": {"200"}}, &raw); err != nil {
+	if err := c.GetQuery(ctx, jmsapi.ResAssets, map[string][]string{"page_size": {"200"}}, &raw); err != nil {
 		return ""
 	}
 	rows, err := jmsapi.List(raw)

@@ -70,7 +70,7 @@ func (s *Session) Run(command string, timeout time.Duration) (string, int, bool,
 	elapsed := time.Since(started)
 	s.commands++
 	s.commandTime += elapsed
-	recordCommand(elapsed)
+	recordCommand(elapsed, backendCostTag(s.backend))
 	return out, code, trunc, err
 }
 
@@ -162,14 +162,41 @@ func (s *Session) CanCarryBytes() bool {
 }
 
 // SizeOf reports the size of a file on the asset.
+//
+// A non-zero exit status or an unparsable answer is an error, not a size of
+// zero: the old code swallowed both, so a missing or unreadable file looked
+// like an empty one (#65).
 func (s *Session) SizeOf(remotePath string, timeout time.Duration) (int64, error) {
-	out, _, _, err := s.Run(fmt.Sprintf("wc -c < %s | tr -d ' '", shellx.Quote(remotePath)), timeout)
+	out, code, _, err := s.Run(fmt.Sprintf("wc -c < %s | tr -d ' '", shellx.Quote(remotePath)), timeout)
 	if err != nil {
 		return 0, err
 	}
+	if code != 0 {
+		return 0, fmt.Errorf("reading the size of %s failed (exit %d)", remotePath, code)
+	}
 	var size int64
-	fmt.Sscanf(strings.TrimSpace(out), "%d", &size)
+	if n, perr := fmt.Sscanf(strings.TrimSpace(out), "%d", &size); perr != nil || n != 1 {
+		return 0, fmt.Errorf("could not parse the size of %s from %q", remotePath, strings.TrimSpace(out))
+	}
 	return size, nil
+}
+
+// sha256PrefixLen is how many hex characters of the digest the results
+// carry: enough to identify a file, short enough to read in an answer.
+const sha256PrefixLen = 16
+
+// isLowerHex16 says whether s is exactly 16 lowercase hexadecimal chars.
+func isLowerHex16(s string) bool {
+	if len(s) != sha256PrefixLen {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 // SHA256Prefix returns the host's checksum of a file.
@@ -177,12 +204,28 @@ func (s *Session) SizeOf(remotePath string, timeout time.Duration) (int64, error
 // It is the host's own answer, not a recomputation here: comparing it with
 // the digest of the bytes that arrived is what proves they are the same
 // file's contents.
+//
+// The exit code and the shape of the output are checked: without that, a
+// host with no sha256sum (Alpine, minimal images) piped the shell's error
+// message through cut and returned its first 16 characters as a checksum,
+// which the caller then reported as a corrupt download (#65).
 func (s *Session) SHA256Prefix(remotePath string, timeout time.Duration) (string, error) {
-	out, _, _, err := s.Run(fmt.Sprintf("sha256sum %s | cut -c1-16", shellx.Quote(remotePath)), timeout)
+	out, code, _, err := s.Run(fmt.Sprintf("sha256sum %s", shellx.Quote(remotePath)), timeout)
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(out), nil
+	if code != 0 {
+		return "", fmt.Errorf("sha256sum %s failed (exit %d): %s", remotePath, code, strings.TrimSpace(out))
+	}
+	fields := strings.Fields(out)
+	if len(fields) == 0 {
+		return "", fmt.Errorf("sha256sum %s printed no checksum", remotePath)
+	}
+	sum := strings.ToLower(fields[0])
+	if len(sum) < sha256PrefixLen || !isLowerHex16(sum[:sha256PrefixLen]) {
+		return "", fmt.Errorf("sha256sum %s printed an unexpected checksum %q", remotePath, fields[0])
+	}
+	return sum[:sha256PrefixLen], nil
 }
 
 // PullBytes reads a byte range of a file on the asset.

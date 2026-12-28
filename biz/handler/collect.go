@@ -194,6 +194,13 @@ func registerCollectTool(r *reg.Registry, cfg config.Config, mem approvalMemory)
 
 }
 
+// collectMultiSweepOptions is the sweep policy for jmsx_collect_multi:
+// blank asset names are skipped before any session is attempted, exactly
+// like jmsx_exec_multi, so a blank entry can never try to open a session.
+func collectMultiSweepOptions() sweepOptions[*jmsexec.MatrixRow] {
+	return sweepOptions[*jmsexec.MatrixRow]{SkipBlank: true}
+}
+
 func registerCollectMultiTool(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 
 	type collectMultiArgs struct {
@@ -259,7 +266,7 @@ func registerCollectMultiTool(r *reg.Registry, cfg config.Config, mem approvalMe
 		// call-level state can only be "maybe sent" — the other hosts ran
 		// their commands, so "not sent" would be a lie.
 		var maybeRunning atomic.Bool
-		results := runSweep(args.Assets, concurrency, sweepOptions[*jmsexec.MatrixRow]{}, func(asset string) *jmsexec.MatrixRow {
+		results := runSweep(ctx, args.Assets, concurrency, collectMultiSweepOptions(), func(asset string) *jmsexec.MatrixRow {
 			entry := &jmsexec.MatrixRow{Asset: jms.Opt(asset)}
 			hostStarted := time.Now()
 			s, err := koko.OpenSession(ctx, cfg.Koko, asset, args.Account, timeout+180*time.Second)

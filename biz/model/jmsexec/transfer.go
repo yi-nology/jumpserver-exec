@@ -908,7 +908,7 @@ type RelayResult struct {
 	SourcePath              string   `thrift:"source_path,2,required" json:"source_path"`
 	DestinationAsset        string   `thrift:"destination_asset,3,required" json:"destination_asset"`
 	DestinationPath         string   `thrift:"destination_path,4,required" json:"destination_path"`
-	Bytes                   int32    `thrift:"bytes,5,required" json:"bytes"`
+	Bytes                   int64    `thrift:"bytes,5,required" json:"bytes"`
 	Chunks                  *int32   `thrift:"chunks,6,optional" json:"chunks,omitempty"`
 	Seconds                 *float64 `thrift:"seconds,7,optional" json:"seconds,omitempty"`
 	SourceSha256Prefix      *string  `thrift:"source_sha256_prefix,8,optional" json:"source_sha256_prefix,omitempty"`
@@ -940,7 +940,7 @@ func (p *RelayResult) GetDestinationPath() (v string) {
 	return p.DestinationPath
 }
 
-func (p *RelayResult) GetBytes() (v int32) {
+func (p *RelayResult) GetBytes() (v int64) {
 	return p.Bytes
 }
 

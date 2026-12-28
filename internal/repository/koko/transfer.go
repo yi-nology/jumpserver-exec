@@ -966,8 +966,9 @@ func (s *Session) GetFileRange(remotePath, localPath string, offset, length int6
 
 	// The host's checksum for the file, taken before the read so that a file
 	// changing under us shows up as a mismatch rather than as a silent lie.
-	// A read that fails here leaves an empty checksum, which the comparison
-	// below reports as a mismatch rather than as a silent success.
+	// A read that fails here leaves an empty checksum, which the answer
+	// reports as unverified (ChecksumMatch stays false) rather than as a
+	// silent success.
 	//
 	// ⚠️ Only for a WHOLE-file read: the hash of the file can never equal the
 	// hash of a window, so fetching it for a window cost a round trip only to

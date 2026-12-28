@@ -100,6 +100,10 @@ type tokenBackend struct {
 	// ANOTHER one on the other path when this one stops working.
 	cfg Config
 
+	// ctx is the caller's context, kept so that a reconnect or a degradation
+	// does not run on context.Background() and ignore a canceled request (#59).
+	ctx context.Context
+
 	// asset is the reference the caller named, and account is the login name
 	// the session actually runs as. The account is resolved BEFORE the token
 	// is minted, because the token binds one.
@@ -213,6 +217,7 @@ func openToken(ctx context.Context, cfg Config, asset, account string, timeout t
 		conn:     conn,
 		pool:     cfg.Pool,
 		cfg:      cfg,
+		ctx:      ctx,
 		asset:    asset,
 		want:     account,
 		account:  conn.account,
@@ -229,7 +234,7 @@ func openToken(ctx context.Context, cfg Config, asset, account string, timeout t
 			if acct == "" {
 				acct = account
 			}
-			return openTUI(context.Background(), cfg, asset, acct, fallbackWalkBudget)
+			return openTUI(ctx, cfg, asset, acct, fallbackWalkBudget)
 		},
 	}, nil
 }
@@ -506,18 +511,28 @@ func observedOr(probe, original string) string {
 // The stderr is kept apart because the stdout may be BINARY: a file's
 // bytes and an error message in one buffer is a corrupted file.
 func (t *tokenBackend) runBinary(command string, timeout time.Duration) ([]byte, int, error) {
-	var stdout, stderr bytes.Buffer
+	// mergedBuffer, not bytes.Buffer: x/crypto/ssh copies stdout and stderr
+	// from two goroutines, and after a timeout + wedged transport those
+	// copies can still be running when this function reads the buffers.
+	// Merged buffers make that read a locked snapshot instead of a data
+	// race (#59).
+	var stdout, stderr mergedBuffer
 	code, err := t.run(command, nil, &stdout, &stderr, timeout)
 	// A transfer on a broken asset gets koko's refusal as the "file" — the
 	// same false success in the worse direction. Only a SMALL stream can be
 	// the message (the refusal is one short line); a real payload that big
 	// is left alone rather than scanned as text. stderr is checked too,
 	// because which stream koko uses is not part of its contract.
+	//
+	// On err != nil the streams are not scanned at all: they may still be
+	// being filled by the unfinished copy goroutines.
 	suspect := ""
-	if stdout.Len() <= 4096 && looksLikeAssetConnectFailure(stdout.String()) {
-		suspect = stdout.String()
-	} else if stderr.Len() <= 4096 && looksLikeAssetConnectFailure(stderr.String()) {
-		suspect = stderr.String()
+	if err == nil {
+		if stdout.Len() <= 4096 && looksLikeAssetConnectFailure(stdout.String()) {
+			suspect = stdout.String()
+		} else if stderr.Len() <= 4096 && looksLikeAssetConnectFailure(stderr.String()) {
+			suspect = stderr.String()
+		}
 	}
 	if err == nil && code == 0 && suspect != "" {
 		observed, verdict := t.probeAsset(timeout)
@@ -546,7 +561,18 @@ func (t *tokenBackend) run(command string, stdin io.Reader, stdout, stderr io.Wr
 	// given up on: one connection serves every session on an asset, so a
 	// command that hangs would otherwise hold all the others hostage, and
 	// their own timeouts would never even start.
-	wait, cancel := context.WithTimeout(context.Background(), timeout)
+	//
+	// timeout <= 0 means NO timeout: context.WithTimeout(_, 0) is expired at
+	// once and made a zero timeout fail as "busy" before it even waited (#59).
+	var (
+		wait   context.Context
+		cancel context.CancelFunc
+	)
+	if timeout > 0 {
+		wait, cancel = context.WithTimeout(context.Background(), timeout)
+	} else {
+		wait, cancel = context.WithCancel(context.Background())
+	}
 	defer cancel()
 	release, err := t.conn.gate.Acquire(wait)
 	if err != nil {
@@ -675,7 +701,13 @@ func (t *tokenBackend) reconnect() error {
 		return fmt.Errorf("this session has no connection pool")
 	}
 	t.pool.evict(t.conn)
-	conn, _, err := t.pool.get(context.Background(), t.pool.cfg, t.asset, t.want, 90*time.Second)
+	// The caller's context governs the reconnect: a canceled request must
+	// not keep dialing and minting tokens on context.Background() (#59).
+	ctx := t.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	conn, _, err := t.pool.get(ctx, t.pool.cfg, t.asset, t.want, 90*time.Second)
 	if err != nil {
 		return err
 	}
@@ -687,6 +719,9 @@ func (t *tokenBackend) reconnect() error {
 	t.conn = conn
 	t.account = conn.account
 	t.identity = conn.identity
+	// A reconnect opened a fresh connection: the session is no longer
+	// running on a pooled one (#68).
+	t.reused = false
 	return nil
 }
 
@@ -959,6 +994,9 @@ func (t *tokenBackend) degrade(command string, timeout time.Duration, cause erro
 		identity: b.Identity(),
 	}
 	t.degradedToTUI = true
+	// The command now runs through the terminal session, not on the
+	// pooled token connection, so this session is not a reused one (#68).
+	t.reused = false
 	t.mu.Unlock()
 	// The other path is the one that works now: the next session goes
 	// there first.
@@ -1034,7 +1072,15 @@ func (t *tokenBackend) FallbackReason() string {
 }
 
 // Reused says whether this session came from the connection pool.
-func (t *tokenBackend) Reused() bool { return t.reused }
+//
+// It is false after a reconnect (a brand-new connection) and after a
+// degradation (the command runs through the terminal session), and the
+// lock makes it safe to read while those paths update the field.
+func (t *tokenBackend) Reused() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.reused
+}
 
 // Close hands the connection back to the pool.
 //

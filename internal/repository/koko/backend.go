@@ -439,6 +439,26 @@ func (m *mergedBuffer) String() string {
 	return m.buf.String()
 }
 
+// Len returns how many bytes have been collected so far.
+func (m *mergedBuffer) Len() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.buf.Len()
+}
+
+// Bytes returns a snapshot of the bytes collected so far.
+//
+// The returned slice is a COPY: the copy goroutines keep writing to the
+// buffer after this returns, and handing out the internal slice would be
+// the exact data race mergedBuffer exists to prevent.
+func (m *mergedBuffer) Bytes() []byte {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]byte, m.buf.Len())
+	copy(out, m.buf.Bytes())
+	return out
+}
+
 // Reset empties the buffer for a retried command.
 //
 // It takes the same lock: the first attempt's copies are done by the time a
