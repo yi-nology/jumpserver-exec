@@ -173,6 +173,8 @@ github.com/yi-nology/jumpserver-kit v0.24.0 h1:84Sc2GI1MwSmYLJ6BHFv90zi/cpvCrA9L
 github.com/yi-nology/jumpserver-kit v0.24.0/go.mod h1:LjZZl12IXywmVXSlEgTyWCCl56Dn/ApNCE0awGGe6zI=
 github.com/yi-nology/jumpserver-kit v0.24.2 h1:bp3g2cvLBLXRanL0UugJnV0qsZ+tvhu/1XjIiwpfVu0=
 github.com/yi-nology/jumpserver-kit v0.24.2/go.mod h1:LjZZl12IXywmVXSlEgTyWCCl56Dn/ApNCE0awGGe6zI=
+github.com/yi-nology/jumpserver-kit v0.24.3 h1:vJfkSwQjSitxWeuX7AuvxIghvZTvXFwlzKlXGV97K5c=
+github.com/yi-nology/jumpserver-kit v0.24.3/go.mod h1:LjZZl12IXywmVXSlEgTyWCCl56Dn/ApNCE0awGGe6zI=
 github.com/yosida95/uritemplate/v3 v3.0.2 h1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=
 github.com/yosida95/uritemplate/v3 v3.0.2/go.mod h1:ILOh0sOhIJR3+L/8afwt/kE++YT040gmv5BQTMR2HP4=
 github.com/yuin/goldmark v1.2.1/go.mod h1:3hX8gzYuyVAZsxl0MRgGTJEmQBFcNTphYh9decYSb74=

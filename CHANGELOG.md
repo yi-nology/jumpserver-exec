@@ -10,10 +10,12 @@
 ### 新增
 
 ### 修复
-- `jmsx_run`/`jmsx_collect` 批次风险汇总按严重度取最严（`READ < MODIFY < UNKNOWN < DANGEROUS`），含 MODIFY 命令的批次不再在 `dry_run`/风险字段被报成 READ（#77）。
 
 ### 已知缺口
 
+## [0.28.2] - 2026-12-29
+### 修复
+- `jmsx_run`/`jmsx_collect` 批次风险汇总按严重度取最严（`READ < MODIFY < UNKNOWN < DANGEROUS`），含 MODIFY 命令的批次不再在 `dry_run`/风险字段被报成 READ（#77）。
 ## [0.28.1] - 2026-12-28
 ### 变更
 - `RelayResult.bytes` 由 int32 拓宽为 int64（`idl/transfer.thrift`、模型与 openapi 重生成）——`>=2GiB` 文件不再溢出为负数（#64）。
