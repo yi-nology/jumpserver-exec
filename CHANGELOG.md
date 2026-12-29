@@ -10,6 +10,7 @@
 ### 新增
 
 ### 修复
+- `jmsx_run`/`jmsx_collect` 批次风险汇总按严重度取最严（`READ < MODIFY < UNKNOWN < DANGEROUS`），含 MODIFY 命令的批次不再在 `dry_run`/风险字段被报成 READ（#77）。
 
 ### 已知缺口
 
