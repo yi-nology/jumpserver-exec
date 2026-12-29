@@ -18,7 +18,6 @@ import (
 	"github.com/yi-nology/jumpserver-kit/model/jms"
 	"github.com/yi-nology/jumpserver-kit/pkg/reg"
 	"github.com/yi-nology/jumpserver-kit/pkg/render"
-	"github.com/yi-nology/jumpserver-kit/pkg/risk"
 )
 
 // The fact-collecting tools: named checks on one machine (jmsx_collect),
@@ -99,15 +98,11 @@ func factMap(checks []collectCheck, outputs []string) map[string]*jmsexec.Fact {
 //
 // The checks are not the tool's own commands — the caller writes them — so
 // this tool is a command runner in disguise, and it has to be judged like
-// one. The worst command of the list decides.
+// one. The worst command of the list decides (worstCommandClass): DANGEROUS
+// still requires the confirmation, and a MODIFY command is reported as
+// MODIFY rather than READ.
 func collectClass(checks []collectCheck) jms.CommandClass {
-	worst := jms.CommandClass_READ
-	for _, c := range checks {
-		if cc := risk.Classify(c.Command); cc == jms.CommandClass_DANGEROUS {
-			return cc
-		}
-	}
-	return worst
+	return worstCommandClass(checkCommands(checks))
 }
 
 // collectCheck is one fact to collect: a label the caller will recognise

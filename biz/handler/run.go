@@ -15,7 +15,6 @@ import (
 	"github.com/yi-nology/jumpserver-kit/model/jms"
 	"github.com/yi-nology/jumpserver-kit/pkg/reg"
 	"github.com/yi-nology/jumpserver-kit/pkg/render"
-	"github.com/yi-nology/jumpserver-kit/pkg/risk"
 )
 
 // jmsx_run: several commands on one machine over one session —
@@ -49,14 +48,10 @@ func registerRunTool(r *reg.Registry, cfg config.Config, mem approvalMemory) {
 			return render.Failf("%v", err)
 		}
 		// The worst command of the batch decides: one destructive command in
-		// the list is enough to ask for the confirmation.
-		cmdClass := jms.CommandClass_READ
-		for _, c := range args.Commands {
-			if cc := risk.Classify(c); cc == jms.CommandClass_DANGEROUS {
-				cmdClass = cc
-				break
-			}
-		}
+		// the list is enough to ask for the confirmation, and one command
+		// that changes the machine is reported as MODIFY — the same class
+		// jmsx_exec gives that command on its own.
+		cmdClass := worstCommandClass(args.Commands)
 		// One answer shape for all three outcomes: run, refused, rehearsed.
 		// What differs is which fields are filled, not which fields exist —
 		// a caller reads the same keys either way.
