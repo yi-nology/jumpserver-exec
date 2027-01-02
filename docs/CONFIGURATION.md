@@ -151,7 +151,7 @@ jumpserver-exec --doctor    # 执行面接线 + 真实 koko 登录验证
 
 | 变量 | 必填 | 默认 | 说明 |
 |---|---|---|---|
-| `JMS_BASTION_HOST` | `tui` 后端必填 | **无** | koko 所在主机。⚠️ **没有默认值**：留空会让拨号目标变成 `:2222`，而空主机在 Go 里是**本机** ⇒ 私钥会送到本机 2222 上的东西。`auto` 后端下可不填（只影响终端兜底） |
+| `JMS_BASTION_HOST` | 否（`tui` 后端须 Host 或 URL 至少一个） | 从 `JUMPSERVER_URL` 的主机名派生 | koko 所在主机。**留空时取 `JUMPSERVER_URL` 的主机名**（koko 通常与 REST 同一台；令牌路径拨的也是这台，所以只有 URL+token 的连接文件如 ZCode 插件照样能开 session）；显式设置优先。⚠️ 两者都没配时保持为空，而空主机在 Go 里是**本机** ⇒ 拨 `:2222`；`tui` 后端因此拒绝启动，`auto` 下令牌路径会因没有 REST 地址先失败 |
 | `JMS_KOKO_USER` | `tui` 后端必填 | **无** | 堡垒机登录用户（注册了 SSH 公钥的那个）。⚠️ 同样没有默认值：委派身份解析不到账号时会回落到 `ai` |
 | `JMS_KOKO_KEY` | 否 | `~/.ssh/id_rsa` | 私钥路径。**必须是 RSA** |
 | `JMS_KOKO_PORT` | 否 | `2222` | koko 的 SSH 端口 |

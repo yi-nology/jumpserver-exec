@@ -15,6 +15,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -201,12 +202,13 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if cfg.Koko.Host == "" {
 		report("warn", "koko_port", "not checked: JMS_BASTION_HOST is not set, so there is no bastion to probe")
 	} else {
-		conn, err := net.DialTimeout("tcp", fmt.Sprintf("%s:%d", cfg.Koko.Host, cfg.Koko.Port), 10*time.Second)
+		addr := net.JoinHostPort(cfg.Koko.Host, strconv.Itoa(cfg.Koko.Port))
+		conn, err := net.DialTimeout("tcp", addr, 10*time.Second)
 		if err != nil {
-			report("fail", "koko_port", fmt.Sprintf("cannot reach %s:%d: %v", cfg.Koko.Host, cfg.Koko.Port, err))
+			report("fail", "koko_port", fmt.Sprintf("cannot reach %s: %v", addr, err))
 		} else {
 			conn.Close()
-			report("ok", "koko_port", fmt.Sprintf("%s:%d accepted a connection", cfg.Koko.Host, cfg.Koko.Port))
+			report("ok", "koko_port", fmt.Sprintf("%s accepted a connection", addr))
 		}
 	}
 

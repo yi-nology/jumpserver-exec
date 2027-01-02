@@ -81,7 +81,7 @@ chmod +x jumpserver-exec-linux-amd64
 **MCP 服务命名约定**：键名推荐 `jms-exec`（与工具前缀 `jmsx_*` 对应；管理面是 `jumpserver`，对应 `jms_*`），与二进制名 `jumpserver-exec` 区分开。一台机器接多套堡垒机时加站点后缀（如 `jms-exec-1060`），建议各写一句 `description` 帮 agent 选对实例。
 
 ⚠️ `JUMPSERVER_URL` 填部署的根地址，**不要带 `/api/v1`**（客户端自己拼），也不带结尾斜杠。
-⚠️ `JMS_BASTION_HOST` 填堡垒机主机名（koko 的 2222 端口）。
+⚠️ `JMS_BASTION_HOST` 填堡垒机主机名（koko 的 2222 端口）；**留空时默认取 `JUMPSERVER_URL` 的主机名**（koko 通常与 REST 同一台），显式设置优先。
 ⚠️ 私钥的 passphrase 别放进 env —— 走 `ssh-agent`，或给一个只有你能读的密钥文件。
 ⚠️ **最小权限**：`JUMPSERVER_EXEC_TOKEN` 是执行面**专用**的凭据槽 —— 给执行面单独建一个窄权限账户，签它自己的 PrivateToken 填在这里。不设它时会回落到与管理面同名的 `JUMPSERVER_TOKEN`，两边就共用同一枚（通常是管理员的）token ⇒ 执行面等于持有管理面的权限面。见 `docs/CONFIGURATION.md` §3.2.1；`--doctor` 的 `credential` 行会报告你现在处在哪种情况。
 

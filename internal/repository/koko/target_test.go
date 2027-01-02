@@ -43,4 +43,10 @@ func TestTheDialAddressIsNotTheDescribedTarget(t *testing.T) {
 		t.Errorf("address() = %q, want %q (the raw host, placeholders are for messages only)",
 			empty.address(), ":2222")
 	}
+	// A host derived from an IPv6 JUMPSERVER_URL stays bracketed; "::1:2222"
+	// is not a dialable address.
+	v6 := Config{Host: "::1", Port: 2222, User: "ai"}
+	if v6.address() != "[::1]:2222" {
+		t.Errorf("address() = %q, want %q", v6.address(), "[::1]:2222")
+	}
 }

@@ -29,6 +29,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"net"
 	"regexp"
 	"strconv"
 	"strings"
@@ -278,7 +279,10 @@ func redialOff(cfg Config) bool {
 }
 
 func (c Config) address() string {
-	return fmt.Sprintf("%s:%d", c.Host, c.Port)
+	// JoinHostPort keeps IPv6 literals bracketed: "%s:%d" on a host derived
+	// from an IPv6 JUMPSERVER_URL would produce "::1:2222", which is not a
+	// dialable address. mint.go already joins this way; the two must agree.
+	return net.JoinHostPort(c.Host, strconv.Itoa(c.Port))
 }
 
 // target describes where the session is going — in terms the operator can

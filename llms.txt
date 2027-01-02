@@ -28,7 +28,8 @@
 
 ## 凭据
 
-- **koko 登录（必需）**: `JMS_BASTION_HOST`、`JMS_KOKO_USER`、`JMS_KOKO_KEY`（**只接受 ssh-rsa**）、`JMS_KOKO_PORT`（默认 2222）。
+- **koko 地址**: `JMS_BASTION_HOST`（koko 2222 所在主机；留空时取 `JUMPSERVER_URL` 的主机名，显式设置优先）。
+- **koko 终端兜底登录（`tui` 后端或令牌路径不可用时必需）**: `JMS_KOKO_USER`、`JMS_KOKO_KEY`（**只接受 ssh-rsa**）、`JMS_KOKO_PORT`（默认 2222）。
 - **REST 凭据（可选）**: `JUMPSERVER_URL` + 下面其一；没有它仍可只走 koko 终端（18 个工具）。
   - PrivateToken: `JUMPSERVER_EXEC_TOKEN`（执行面专用，推荐，优先于 `JUMPSERVER_TOKEN`）或 `JUMPSERVER_TOKEN`，头 `Authorization: Token <key>`。
     v4 与 v5 都**认**，但两版都**没有创建/读取 PrivateToken 的 API** ⇒ 在堡垒机主机用 Django shell
@@ -37,7 +38,7 @@
   - 账号密码登录换 Bearer（拿不到 PrivateToken 时）: `JUMPSERVER_USERNAME` + `JUMPSERVER_PASSWORD`（+ `JUMPSERVER_OTP`），
     `POST /api/v1/authentication/auth/`，两版都有；Bearer 会过期，401 只对读重发。
   - 优先级：`JUMPSERVER_EXEC_TOKEN` → `JUMPSERVER_TOKEN` → 登录凭据。
-- **SSH 公钥（koko 登录，必需）**：`JMS_KOKO_USER` + `JMS_KOKO_KEY`（只接 ssh-rsa）；公钥登记到 JumpServer 用户的 SSHKey 表（管理面 `jms_user_sshkey_add` 或 UI「个人设置 → SSH 公钥」；v4/v5 同一张表，`User.public_key` 字段 koko 不认）。SSH 公钥只登 koko，不能当 REST 凭据。
+- **SSH 公钥（koko 终端兜底登录，必需）**：`JMS_KOKO_USER` + `JMS_KOKO_KEY`（只接 ssh-rsa）；公钥登记到 JumpServer 用户的 SSHKey 表（管理面 `jms_user_sshkey_add` 或 UI「个人设置 → SSH 公钥」；v4/v5 同一张表，`User.public_key` 字段 koko 不认）。SSH 公钥只登 koko，不能当 REST 凭据。
 - 本服务不消费的 JumpServer 认证方式：AccessKey / API Key（AK/SK 签名）、OAuth2 / AccessToken、Session。
 - 最小权限：给执行面单独建账户、签 PrivateToken 填进 `JUMPSERVER_EXEC_TOKEN`；`--doctor` 的 `credential` 行会报告是否共享管理面凭据。
 - 委派（仅 v5）: `JMS_DELEGATION_SECRET`、`JMS_DELEGATION_USER_ID`（执行面默认 `JMS_KOKO_USER`）、`JMS_DELEGATION_ORG_ID`（默认 `DEFAULT`）。

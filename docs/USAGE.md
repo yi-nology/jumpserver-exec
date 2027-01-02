@@ -46,7 +46,7 @@ v4 上值得知道的几点（真机实测）：
 
 | 凭据 | 环境变量 | 作用 | 缺了会怎样 |
 |---|---|---|---|
-| koko 登录 | `JMS_BASTION_HOST`、`JMS_KOKO_USER`、`JMS_KOKO_KEY`（RSA 私钥）、`JMS_KOKO_PORT`（默认 2222） | 登录堡垒机 koko 2222，开终端/会话 | `tui` 后端不可用；执行面基本不可用 |
+| koko 登录 | `JMS_BASTION_HOST`（留空时取 `JUMPSERVER_URL` 的主机名）、`JMS_KOKO_USER`、`JMS_KOKO_KEY`（RSA 私钥）、`JMS_KOKO_PORT`（默认 2222） | 登录堡垒机 koko 2222，开终端/会话 | `tui` 后端不可用；执行面基本不可用 |
 | REST 凭据 | `JUMPSERVER_URL` + 下面「凭据形态」之一 | 换连接令牌、列资产（`jmsx_inventory`） | **仍可工作**：只走 koko 终端，工具数 **18** |
 
 ### 2.1 REST 凭据的两种形态（v4 / v5 都支持）

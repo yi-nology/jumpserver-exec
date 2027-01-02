@@ -10,6 +10,11 @@
 ### 新增
 
 ### 修复
+- **`JMS_BASTION_HOST` 留空时从 `JUMPSERVER_URL` 的主机名派生**（显式设置优先）：
+  以前留空会让 `Koko.Host` 保持空字符串，连接令牌路径的 `dialKoko` 于是拨 `:2222`
+  （Go 读作本机）——只配 `JUMPSERVER_URL` + token 的客户端（ZCode `jms-exec-ops` 插件
+  正是这种接线）所有 exec 工具都报 `dial tcp :2222: connection refused`。令牌路径本来
+  也要连 koko，不是「只走 REST」。文档承诺的「`auto` 后端下可不填」现在才真正成立。
 
 ### 已知缺口
 

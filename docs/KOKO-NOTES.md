@@ -101,16 +101,22 @@ are carried as 0x1E across the terminal and restored on the way out.
 
 | Env var | Default | Meaning |
 |---|---|---|
-| `JMS_BASTION_HOST` | *(none — required by the koko terminal backend)* | JumpServer host |
+| `JMS_BASTION_HOST` | host of `JUMPSERVER_URL` when unset | JumpServer host (koko port 2222) |
 | `JMS_KOKO_USER` | *(none — required by the koko terminal backend)* | JumpServer account with an SSHKey registered |
 | `JMS_KOKO_KEY` | `~/.ssh/id_rsa` | Private key for that account |
-| `JUMPSERVER_URL` | *(none)* | For `jmsx_inventory` and the connection-token backend |
+| `JUMPSERVER_URL` | *(none)* | For `jmsx_inventory`, the connection-token backend — and the fallback host for koko |
 | `JUMPSERVER_TOKEN` | *(required for inventory)* | JumpServer PrivateToken |
 
-⚠️ The two `koko` variables have **no default**: a default would point one
-deployment's clients at somebody else's bastion. With `JMS_BACKEND=auto` they are
-only needed for the terminal fallback — the connection-token backend talks to
-the REST API instead. `jumpserver-exec --doctor` says which of the two you are in.
+⚠️ `JMS_KOKO_USER` has **no default**: a default would point one deployment's
+clients at somebody else's bastion. `JMS_BASTION_HOST` has no hard-coded
+default either, but an unset one falls back to the host of the deployment's
+own `JUMPSERVER_URL` (koko normally runs on the same host) — leaving it empty
+would dial `:2222`, which Go reads as THIS machine. That matters for the
+connection-token backend too: it mints over REST but then logs into koko on
+that host, so a client configured with only `JUMPSERVER_URL` + token (the
+ZCode plugin) still opens sessions. With `JMS_BACKEND=auto` `JMS_KOKO_USER` is
+only needed for the terminal fallback. `jumpserver-exec --doctor` says which
+of the two you are in.
 
 The koko account must be registered in JumpServer's `SSHKey` table (v5 keeps
 user public keys there, **not** in the legacy `User.public_key` field), must use

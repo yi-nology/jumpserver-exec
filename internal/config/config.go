@@ -14,6 +14,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -134,11 +135,17 @@ type APIConfig struct {
 type settings struct {
 	// The koko side: where the bastion is and who to log in as.
 	//
-	// ⚠️ BastionHost and KokoUser have NO defaults: a default would point
-	// one deployment's clients at somebody else's bastion, and the failure
-	// would look like "the bastion is down" rather than "this was never
-	// configured". The key keeps its conventional default (~/.ssh/id_rsa),
-	// because a path is not somebody's private information.
+	// ⚠️ BastionHost and KokoUser have NO hard-coded defaults: a default
+	// would point one deployment's clients at somebody else's bastion, and
+	// the failure would look like "the bastion is down" rather than "this
+	// was never configured".
+	//
+	// An UNSET BastionHost falls back to the host of the deployment's own
+	// JUMPSERVER_URL (see bastionHostOf): koko normally runs on the same
+	// host, and the connection-token path needs the koko host just as much
+	// as the terminal does — leaving it empty dialled ":2222", which Go
+	// reads as THIS machine. The key keeps its conventional default
+	// (~/.ssh/id_rsa), because a path is not somebody's private information.
 	BastionHost string `yaml:"bastion_host" env:"JMS_BASTION_HOST"`
 	KokoPort    int    `yaml:"koko_port" env:"JMS_KOKO_PORT" default:"2222"`
 	KokoUser    string `yaml:"koko_user" env:"JMS_KOKO_USER"`
@@ -343,7 +350,7 @@ func Load() (Config, error) {
 		knownHosts = fspath.ExpandHome(p)
 	}
 	cfg.Koko = koko.Config{
-		Host:               strings.TrimSpace(s.BastionHost),
+		Host:               bastionHostOf(s.BastionHost, cfg.API.BaseURL),
 		Port:               s.KokoPort,
 		User:               strings.TrimSpace(s.KokoUser),
 		KeyPath:            fspath.ExpandHome(s.KokoKey),
@@ -356,11 +363,14 @@ func Load() (Config, error) {
 		BgTTL:              s.BgTTL,
 	}
 	// ⚠️ The koko terminal backend is the one that needs the bastion's
-	// address and the login name; the connection-token backend talks to
-	// the REST API instead. So a missing pair is fatal for the former and
-	// merely a lost fast path for the latter — and "auto" is allowed to
-	// start without them, because the token path may well be the one that
-	// works. The doctor says which case it is.
+	// login name (and the SSH key); the connection-token backend
+	// authenticates with a one-shot token instead. BOTH need the koko
+	// host, which comes from JMS_BASTION_HOST or, when unset, from the
+	// JUMPSERVER_URL host (bastionHostOf). So the login name is fatal
+	// only for the terminal backend and merely a lost fallback for the
+	// token path — and "auto" is allowed to start without it, because
+	// the token path may well be the one that works. The doctor says
+	// which case it is.
 	if cfg.Koko.Backend == koko.BackendTUI && (cfg.Koko.Host == "" || cfg.Koko.User == "") {
 		missing := make([]string, 0, 2)
 		if cfg.Koko.Host == "" {
@@ -392,6 +402,42 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+// bastionHostOf decides where koko listens.
+//
+// ⚠️ JMS_BASTION_HOST has no hard-coded default (that would point one
+// deployment's clients at somebody else's bastion), but an unset one must
+// NOT stay empty: the address would be ":2222", and Go reads an empty host
+// as THIS machine — dialling localhost instead of the bastion. That is not
+// only a terminal-path problem: the connection-token path mints over REST
+// and then logs into koko at this same host, so a client that configures
+// only JUMPSERVER_URL and the token (the ZCode plugin asks for exactly
+// those two) failed every exec call with "dial :2222: connection refused".
+//
+// So an unset JMS_BASTION_HOST falls back to the host of the deployment's
+// own JUMPSERVER_URL — koko normally runs on the same host. An explicit
+// JMS_BASTION_HOST still wins, for deployments where it lives elsewhere
+// (a reverse proxy in front of the API, say).
+func bastionHostOf(explicit, baseURL string) string {
+	if h := strings.TrimSpace(explicit); h != "" {
+		return h
+	}
+	raw := strings.TrimSpace(baseURL)
+	if raw == "" {
+		return ""
+	}
+	// url.Parse only fills Host when there is a scheme; a bare "host" or
+	// "host:port" is something operators write too, so parse it as a
+	// scheme-relative URL.
+	if !strings.Contains(raw, "://") {
+		raw = "//" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
 }
 
 // execTokenOf applies the credential precedence (issue #14): the execution

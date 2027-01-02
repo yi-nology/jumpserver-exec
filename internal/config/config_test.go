@@ -204,6 +204,7 @@ func TestTheKeyPathExpandsTheTilde(t *testing.T) {
 func TestTheTerminalBackendRefusesToStartWithoutItsVariables(t *testing.T) {
 	t.Setenv("JMS_BACKEND", "tui")
 	t.Setenv("JMS_BASTION_HOST", "")
+	t.Setenv("JUMPSERVER_URL", "")
 	t.Setenv("JMS_KOKO_USER", "")
 
 	_, err := Load()
@@ -237,11 +238,73 @@ func TestTheTerminalBackendLoadsWhenItIsConfigured(t *testing.T) {
 func TestAutoStartsWithoutTheTerminalVariables(t *testing.T) {
 	t.Setenv("JMS_BACKEND", "auto")
 	t.Setenv("JMS_BASTION_HOST", "")
+	t.Setenv("JUMPSERVER_URL", "")
 	t.Setenv("JMS_KOKO_USER", "")
 
 	cfg := load(t)
 	if cfg.Koko.Host != "" || cfg.Koko.User != "" {
 		t.Errorf("the terminal variables were filled in: host=%q user=%q", cfg.Koko.Host, cfg.Koko.User)
+	}
+}
+
+// ⚠️ JMS_BASTION_HOST is optional when the deployment's own REST URL
+// already names the bastion: koko normally runs on the same host.
+//
+// Without this fallback the CONNECTION-TOKEN path dials ":2222" — and Go
+// reads an empty host as THIS machine — so every exec tool failed with
+// connection refused for clients that configure only JUMPSERVER_URL and
+// the token (the ZCode plugin asks for exactly those two). The connection
+// token is not "REST only": it mints over REST, then logs into koko.
+func TestTheKokoHostFallsBackToTheBastionURLHost(t *testing.T) {
+	t.Setenv("JMS_BACKEND", "auto")
+	t.Setenv("JMS_BASTION_HOST", "")
+	t.Setenv("JUMPSERVER_URL", "http://10.10.30.41:8080/jumpserver/")
+
+	cfg := load(t)
+	if cfg.Koko.Host != "10.10.30.41" {
+		t.Errorf("Koko.Host = %q, want the JUMPSERVER_URL host 10.10.30.41", cfg.Koko.Host)
+	}
+	if cfg.Koko.Port != 2222 {
+		t.Errorf("Koko.Port = %d, want the default 2222", cfg.Koko.Port)
+	}
+}
+
+// The derived host is not just a token-path detail: the terminal backend
+// gets it too, so a deployment that runs koko on the same host as the API
+// does not have to repeat the hostname.
+func TestTheTerminalBackendDerivesTheHostFromTheURL(t *testing.T) {
+	t.Setenv("JMS_BACKEND", "tui")
+	t.Setenv("JMS_BASTION_HOST", "")
+	t.Setenv("JUMPSERVER_URL", "https://jumpserver.example")
+	t.Setenv("JMS_KOKO_USER", "ai")
+
+	cfg := load(t)
+	if cfg.Koko.Host != "jumpserver.example" {
+		t.Errorf("Koko.Host = %q, want the JUMPSERVER_URL host jumpserver.example", cfg.Koko.Host)
+	}
+}
+
+// An explicit JMS_BASTION_HOST still wins: koko may live on another host
+// than the REST endpoint (a reverse proxy in front of the API, say).
+func TestTheExplicitBastionHostWinsOverTheURL(t *testing.T) {
+	t.Setenv("JMS_BASTION_HOST", " koko.internal ")
+	t.Setenv("JUMPSERVER_URL", "https://api.example.com:8443")
+
+	cfg := load(t)
+	if cfg.Koko.Host != "koko.internal" {
+		t.Errorf("Koko.Host = %q, want the explicit JMS_BASTION_HOST koko.internal", cfg.Koko.Host)
+	}
+}
+
+// A bare host:port (no scheme) is still a host an operator writes; it
+// must not silently derive nothing.
+func TestTheURLHostFallbackAcceptsABareHost(t *testing.T) {
+	t.Setenv("JMS_BASTION_HOST", "")
+	t.Setenv("JUMPSERVER_URL", "10.10.30.41:8080")
+
+	cfg := load(t)
+	if cfg.Koko.Host != "10.10.30.41" {
+		t.Errorf("Koko.Host = %q, want 10.10.30.41", cfg.Koko.Host)
 	}
 }
 
